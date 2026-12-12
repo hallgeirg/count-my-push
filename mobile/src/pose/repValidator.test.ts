@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { PUSH_LADDER, SQUAT_LADDER } from "../program/catalog";
+import { supportsSessionCameraCounting } from "./cameraBridge";
 import {
   PushupRepValidator,
   STRICT_REP_VALIDATOR_CONFIG,
@@ -253,5 +255,15 @@ describe("PushupRepValidator", () => {
     f.rightElbow = { ...f.rightElbow!, confidence: 0.5 };
     const leftDominant = v.update(f);
     expect(leftDominant.activeSide).toBe("left");
+  });
+
+  it("enables session camera counting only for symmetric push variants", () => {
+    const regular = PUSH_LADDER.levels.find((l) => l.name === "Vanlige pushups")!;
+    const archer = PUSH_LADDER.levels.find((l) => l.name === "Archer-pushups")!;
+    const oneArm = PUSH_LADDER.levels.find((l) => l.name === "Ettarms-pushups")!;
+    expect(supportsSessionCameraCounting("push", regular)).toBe(true);
+    expect(supportsSessionCameraCounting("push", archer)).toBe(false);
+    expect(supportsSessionCameraCounting("push", oneArm)).toBe(false);
+    expect(supportsSessionCameraCounting("squat", SQUAT_LADDER.levels[0]!)).toBe(false);
   });
 });

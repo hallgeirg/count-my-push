@@ -3,7 +3,10 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Button, Card, EffortPicker, Eyebrow, Stepper, styles as ui } from "../../components/ui";
-import { registerSessionCameraListener } from "../../pose/cameraBridge";
+import {
+  registerSessionCameraListener,
+  supportsSessionCameraCounting,
+} from "../../pose/cameraBridge";
 import { LADDERS } from "../../program/catalog";
 import { dayKey } from "../../program/dates";
 import { currentPrescription, describePrescription, nextPrescription } from "../../program/progression";
@@ -49,14 +52,16 @@ function Session({ kind, initial }: { kind: WorkoutKind; initial: Prescription }
     }
   }, [restEndsAt, restLeft]);
 
+  const canAutoCount = supportsSessionCameraCounting(kind, level);
+
   useEffect(() => {
-    if (kind !== "push") return;
+    if (!canAutoCount) return;
     return registerSessionCameraListener((counted) => {
       setReps((prev) =>
         prev.map((x, idx) => (idx === completed ? counted : x)),
       );
     });
-  }, [kind, completed]);
+  }, [canAutoCount, completed]);
 
   const allDone = completed >= prescription.sets;
   const nearFailure = kind === "push";
@@ -131,7 +136,7 @@ function Session({ kind, initial }: { kind: WorkoutKind; initial: Prescription }
         {!allDone && !restEndsAt ? (
           <View style={{ gap: 8 }}>
             <Button label={`Sett ${completed + 1} ferdig`} onPress={finishSet} />
-            {kind === "push" ? (
+            {canAutoCount ? (
               <Button
                 label="Tell settet med kamera"
                 variant="secondary"
