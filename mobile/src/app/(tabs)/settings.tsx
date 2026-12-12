@@ -4,7 +4,7 @@ import { Alert, StyleSheet, Text, TextInput, View } from "react-native";
 import { Button, Card, Eyebrow, PageTitle, Screen, Stepper, styles as ui } from "../../components/ui";
 import { LADDERS, MAX_DAILY_TARGET, MIN_DAILY_TARGET } from "../../program/catalog";
 import { fromDayKey, mondayOf } from "../../program/dates";
-import { currentPrescription, dailyTotals, todayPlan } from "../../program/progression";
+import { currentPrescription, dailyTargetForWeek, dailyTotals, todayPlan } from "../../program/progression";
 import type { WorkoutKind } from "../../program/types";
 import { errorMessage, useSocial } from "../../social/SocialProvider";
 import { useAppData } from "../../store/AppDataProvider";
@@ -65,8 +65,20 @@ export default function SettingsScreen() {
         <Text style={ui.body}>
           Justeres automatisk hver uke. Endrer du det her, fortsetter progresjonen fra det nye tallet.
         </Text>
+        {today.syncedChallengeActive ? (
+          <View style={{ gap: 8 }}>
+            <Text style={s.note}>
+              Aktiv 30-dagers streak styrer dagens mål ({today.dailyTarget} per dag). Tallet under gjelder ukeprogrammet etter utfordringen.
+            </Text>
+            <Button
+              label="Åpne 30-dagers streak"
+              variant="secondary"
+              onPress={() => router.push("/streak-challenge")}
+            />
+          </View>
+        ) : null}
         <Stepper
-          value={today.dailyTarget}
+          value={dailyTargetForWeek(data, today.week)}
           min={MIN_DAILY_TARGET}
           max={MAX_DAILY_TARGET}
           onChange={setDailyTarget}

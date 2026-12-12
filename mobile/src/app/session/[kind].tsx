@@ -3,6 +3,7 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Button, Card, EffortPicker, Eyebrow, Stepper, styles as ui } from "../../components/ui";
+import { registerSessionCameraListener } from "../../pose/cameraBridge";
 import { LADDERS } from "../../program/catalog";
 import { dayKey } from "../../program/dates";
 import { currentPrescription, describePrescription, nextPrescription } from "../../program/progression";
@@ -47,6 +48,15 @@ function Session({ kind, initial }: { kind: WorkoutKind; initial: Prescription }
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
     }
   }, [restEndsAt, restLeft]);
+
+  useEffect(() => {
+    if (kind !== "push") return;
+    return registerSessionCameraListener((counted) => {
+      setReps((prev) =>
+        prev.map((x, idx) => (idx === completed ? counted : x)),
+      );
+    });
+  }, [kind, completed]);
 
   const allDone = completed >= prescription.sets;
   const nearFailure = kind === "push";
@@ -119,7 +129,16 @@ function Session({ kind, initial }: { kind: WorkoutKind; initial: Prescription }
           );
         })}
         {!allDone && !restEndsAt ? (
-          <Button label={`Sett ${completed + 1} ferdig`} onPress={finishSet} />
+          <View style={{ gap: 8 }}>
+            <Button label={`Sett ${completed + 1} ferdig`} onPress={finishSet} />
+            {kind === "push" ? (
+              <Button
+                label="Tell settet med kamera"
+                variant="secondary"
+                onPress={() => router.push(`/camera?mode=session&target=${prescription.reps}`)}
+              />
+            ) : null}
+          </View>
         ) : null}
         <Text style={[ui.body, { fontSize: 14, lineHeight: 20 }]}>
           Juster antall om du tok flere eller færre enn planlagt.

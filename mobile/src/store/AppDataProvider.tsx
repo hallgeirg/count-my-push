@@ -11,7 +11,14 @@ import {
 } from "react";
 import { LADDERS } from "../program/catalog";
 import { dayKey, programWeek } from "../program/dates";
-import type { AppData, DayKey, Effort, SessionLog, WorkoutKind } from "../program/types";
+import type {
+  AppData,
+  DayKey,
+  Effort,
+  SessionLog,
+  StreakChallengeConfig,
+  WorkoutKind,
+} from "../program/types";
 
 const STORAGE_KEY = "count-my-push:v1";
 
@@ -25,6 +32,7 @@ export function emptyData(today: DayKey = dayKey(new Date())): AppData {
     sessions: [],
     levelOverrides: {},
     dailyTargetOverride: null,
+    streakChallenge: null,
   };
 }
 
@@ -40,6 +48,7 @@ type Actions = {
   setQuickAdd: (amounts: number[]) => void;
   setDailyTarget: (target: number) => void;
   setLevel: (kind: WorkoutKind, levelIndex: number) => void;
+  setStreakChallenge: (challenge: StreakChallengeConfig | null) => void;
   restartProgram: () => void;
 };
 
@@ -125,8 +134,16 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
           },
         }));
       },
+      setStreakChallenge(challenge) {
+        update((d) => ({ ...d, streakChallenge: challenge }));
+      },
       restartProgram() {
-        update((d) => ({ ...emptyData(), quickAdd: d.quickAdd, pushEntries: d.pushEntries }));
+        update((d) => ({
+          ...emptyData(),
+          quickAdd: d.quickAdd,
+          pushEntries: d.pushEntries,
+          streakChallenge: d.streakChallenge ?? null,
+        }));
       },
     }),
     [update],

@@ -19,6 +19,8 @@ Make More Health er Expo (React Native)-versjonen av Count My Push, med et inneb
 - **Knebøy** går knebøy → splittknebøy → bulgarsk → pistol med støtte → pistol til benk → pistol → dragon squat med støtte → dragon squat, med dobbel progresjon (flere reps, så neste variant).
 - **Situps**: situps → sakte nedfiring → V-ups.
 - Etter hver økt velger du *Lett / Litt igjen / Helt tomt*. Det styrer neste økt. Variantene og ukeplanen ligger i `src/program/catalog.ts`; reglene i `src/program/progression.ts`.
+- **Kameratelling på iPhone (`modules/pushup-pose/`)**: Lokal Expo-modul i Swift med AVFoundation + Apple Vision (`VNDetectHumanBodyPoseRequest`) som teller pushups lokalt på telefonen med krav om full dybde og full lås, pluss lyd- og haptikk-tilbakemelding. Krever dev- eller TestFlight-bygg (i Expo Go/Simulator faller skjermen tilbake til test- og manuell modus).
+- **30-dagers streak og milepælskort (`src/program/streakChallenge.ts`)**: Progressive dagsmål over 30 dager (med valgfrie restitusjonsdager og synk til dagens mål) og delbare 1080×1350 PNG-milepælskort.
 
 ## Kjør på iPhone
 

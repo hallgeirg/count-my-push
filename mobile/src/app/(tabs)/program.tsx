@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { Button, Card, Eyebrow, PageTitle, Screen, styles as ui } from "../../components/ui";
 import { EFFORT_LABEL, LADDERS, WEEK_PLAN } from "../../program/catalog";
 import { WEEKDAY_SHORT, daysOfProgramWeek, fromDayKey } from "../../program/dates";
-import { currentPrescription, describePrescription, todayPlan } from "../../program/progression";
+import { currentPrescription, dailyTargetForWeek, describePrescription, todayPlan } from "../../program/progression";
 import type { WorkoutKind } from "../../program/types";
 import { useAppData } from "../../store/AppDataProvider";
 import { colors, fonts, radius } from "../../theme";
@@ -50,8 +50,11 @@ export default function ProgramScreen() {
 
       <Card>
         <Eyebrow>Daglige pushups</Eyebrow>
-        <Text style={ui.title}>{today.dailyTarget} per dag denne uka</Text>
+        <Text style={ui.title}>{dailyTargetForWeek(data, today.week)} per dag denne uka</Text>
         <Text style={ui.body}>
+          {today.syncedChallengeActive
+            ? `Aktiv 30-dagers streak styrer dagens mål (${today.dailyTarget} i dag). Ukeprogrammet under fortsetter etter utfordringen. `
+            : ""}
           Startet på 10. Hver mandag ser appen på forrige uke: nådde du målet minst 5 av 6 dager går det
           opp 2 (opp 4 om det mest var lett). Var en dag helt tom, holdes målet. Bommet du mer enn halvparten,
           går det ned 2.
