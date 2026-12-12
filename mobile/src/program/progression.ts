@@ -8,6 +8,7 @@ import {
   type DayPlan,
 } from "./catalog";
 import { dayKey, daysOfProgramWeek, programWeek, weekdayIndex } from "./dates";
+import { activeChallengeTargetForDay, dailyPushupTotalsWithSessions } from "./streakChallenge";
 import type { AppData, DayKey, Effort, Prescription, SessionLog, WorkoutKind } from "./types";
 
 /**
@@ -142,6 +143,8 @@ export type TodayPlan = {
   plan: DayPlan;
   dailyTarget: number;
   dailyDone: number;
+  /** True when an active 30-day streak challenge is driving today's progressive target. */
+  syncedChallengeActive: boolean;
   /** Today's scheduled workout has already been logged. */
   workoutDone: boolean;
   /** The weekly push session has not been done yet this week (and today is past push day). */
@@ -163,13 +166,19 @@ export function todayPlan(data: AppData, now: Date = new Date()): TodayPlan {
   const pushThisWeek = data.sessions.some(
     (s) => s.prescription.kind === "push" && weekDays.has(s.day),
   );
+  const challengeTarget = activeChallengeTargetForDay(data.streakChallenge, day);
+  const syncedChallengeActive = challengeTarget != null;
+  const totalsMap = syncedChallengeActive
+    ? dailyPushupTotalsWithSessions(data)
+    : dailyTotals(data);
   return {
     day,
     weekday,
     week,
     plan,
-    dailyTarget: dailyTargetForWeek(data, week),
-    dailyDone: dailyTotals(data).get(day) ?? 0,
+    dailyTarget: challengeTarget ?? dailyTargetForWeek(data, week),
+    dailyDone: totalsMap.get(day) ?? 0,
+    syncedChallengeActive,
     workoutDone,
     pushPending: plan.workout !== "push" && !pushThisWeek,
   };

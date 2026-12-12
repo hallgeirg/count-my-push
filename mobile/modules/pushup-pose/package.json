@@ -1,0 +1,7 @@
+{
+  "name": "pushup-pose",
+  "version": "1.0.0",
+  "description": "On-device iPhone AVFoundation + Vision pushup pose detection and rep validation for Make More Health.",
+  "main": "src/index.ts",
+  "types": "src/index.ts"
+}

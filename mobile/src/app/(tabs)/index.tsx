@@ -9,6 +9,7 @@ import { randomMilestoneLine, randomSuccessLine } from "../../lib/delight";
 import { LADDERS } from "../../program/catalog";
 import { WEEKDAY_LONG, dayKey } from "../../program/dates";
 import { currentPrescription, describePrescription, todayPlan } from "../../program/progression";
+import { dailyPushupTotalsWithSessions, evaluateStreakChallenge } from "../../program/streakChallenge";
 import type { WorkoutKind } from "../../program/types";
 import { useAppData } from "../../store/AppDataProvider";
 import { colors, fonts, radius } from "../../theme";
@@ -37,7 +38,15 @@ export default function TodayScreen() {
   }
 
   const today = todayPlan(data);
-  const goal = today.plan.dailyPushups ? today.dailyTarget : null;
+  const goal =
+    today.plan.dailyPushups || today.syncedChallengeActive ? today.dailyTarget : null;
+  const streakSnapshot = data.streakChallenge
+    ? evaluateStreakChallenge(
+        data.streakChallenge,
+        dailyPushupTotalsWithSessions(data),
+        today.day,
+      )
+    : null;
   const todaysEntries = data.pushEntries
     .filter((e) => dayKey(new Date(e.at)) === today.day)
     .slice()
@@ -79,9 +88,11 @@ export default function TodayScreen() {
           </View>
         ) : null}
         <Text style={s.heroLead}>
-          {today.plan.dailyPushups
-            ? `Dagens pushups: ${today.dailyTarget}, gjerne fordelt på flere sett. Stopp hvert sett med 2–3 reps igjen.`
-            : "Push-dag: de daglige pushupsene hviler. Logg gjerne likevel."}
+          {today.syncedChallengeActive && !today.plan.dailyPushups
+            ? `30-dagers streak: dagens mål er ${today.dailyTarget} pushups (inkl. push-økta).`
+            : today.plan.dailyPushups
+              ? `Dagens pushups: ${today.dailyTarget}, gjerne fordelt på flere sett. Stopp hvert sett med 2–3 reps igjen.`
+              : "Push-dag: de daglige pushupsene hviler. Logg gjerne likevel."}
         </Text>
         <View style={s.stats}>
           <Stat value={today.dailyDone} label="I dag" active={today.dailyDone > 0} spoken={`${today.dailyDone} pushups i dag`} />
@@ -111,6 +122,20 @@ export default function TodayScreen() {
             </Pressable>
           ))}
         </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Tell pushups automatisk med kamera"
+          onPress={() => {
+            void Haptics.selectionAsync().catch(() => undefined);
+            const remaining = goal != null ? goal - today.dailyDone : 0;
+            router.push(remaining > 0 ? `/camera?target=${remaining}` : "/camera");
+          }}
+          style={({ pressed }) => [s.cameraRow, pressed && { opacity: 0.85 }]}
+        >
+          <View style={s.cameraDot} />
+          <Text style={s.cameraRowText}>Tell med kamera</Text>
+          <Text style={s.cameraRowMeta}>Auto · dybde + lås</Text>
+        </Pressable>
         <Text style={s.message} accessibilityLiveRegion="polite">
           {message ?? " "}
         </Text>
@@ -128,6 +153,72 @@ export default function TodayScreen() {
           </Text>
         </Card>
       ) : null}
+
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={
+          streakSnapshot
+            ? `30-dagers streak, dag ${streakSnapshot.currentDayNumber} av 30, ${streakSnapshot.currentStreak} dager på rad`
+            : "Start 30-dagers streak-utfordring"
+        }
+        onPress={() => {
+          void Haptics.selectionAsync().catch(() => undefined);
+          router.push("/streak-challenge");
+        }}
+        style={({ pressed }) => [pressed && { opacity: 0.92 }]}
+      >
+        <Card style={{ gap: 10 }}>
+          {streakSnapshot ? (
+            <>
+              <View style={s.streakHead}>
+                <Eyebrow>
+                  {streakSnapshot.isFinished
+                    ? "30-dagers streak · Fullført"
+                    : `30-dagers streak · Dag ${streakSnapshot.currentDayNumber}/30`}
+                </Eyebrow>
+                <Text style={s.streakBadge}>
+                  {streakSnapshot.isFinished
+                    ? `${streakSnapshot.daysHit}/30 nådd`
+                    : `${streakSnapshot.currentStreak}d på rad`}
+                </Text>
+              </View>
+              <View style={s.streakRow}>
+                <Text style={ui.strong}>
+                  {streakSnapshot.isFinished
+                    ? `${streakSnapshot.totalReps} pushups totalt`
+                    : `${streakSnapshot.todayDone} / ${streakSnapshot.todayTarget} i dag`}
+                </Text>
+                <Text style={s.streakMeta}>
+                  {streakSnapshot.latestUnlockedMilestone
+                    ? `Milepæl: ${streakSnapshot.latestUnlockedMilestone.title}`
+                    : "Se kurve & del kort →"}
+                </Text>
+              </View>
+              <View style={s.streakBarRow}>
+                {streakSnapshot.days.map((d) => (
+                  <View
+                    key={d.dayNumber}
+                    style={[
+                      s.streakDot,
+                      d.state === "hit" && { backgroundColor: colors.accent },
+                      d.state === "today" && { backgroundColor: colors.heroMuted },
+                      d.state === "partial" && { backgroundColor: colors.muted },
+                    ]}
+                  />
+                ))}
+              </View>
+            </>
+          ) : (
+            <View style={s.streakHead}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Eyebrow>30-dagers streak</Eyebrow>
+                <Text style={ui.strong}>Gradvis økende dagsmål & milepælskort</Text>
+              </View>
+              <Text style={s.streakAction}>Start →</Text>
+            </View>
+          )}
+        </Card>
+      </Pressable>
 
       {today.plan.workout ? (
         <WorkoutCard
@@ -272,6 +363,20 @@ const s = StyleSheet.create({
     shadowOffset: { width: 0, height: 8 },
   },
   quickText: { color: colors.hero, fontFamily: fonts.bold, fontSize: 20, fontVariant: ["tabular-nums"] },
+  cameraRow: {
+    minHeight: 44,
+    borderRadius: radius.control,
+    borderWidth: 1,
+    borderColor: colors.heroLine,
+    backgroundColor: "rgba(255,255,255,0.08)",
+    paddingHorizontal: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  cameraDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.heroEyebrow },
+  cameraRowText: { color: colors.heroText, fontFamily: fonts.bold, fontSize: 14, flex: 1 },
+  cameraRowMeta: { color: colors.heroMuted, fontFamily: fonts.mono, fontSize: 11 },
   message: { color: colors.heroEyebrow, fontFamily: fonts.regular, textAlign: "center", fontSize: 14, minHeight: 20, marginTop: -6, marginBottom: -8 },
   done: {
     alignSelf: "flex-start",
@@ -294,4 +399,20 @@ const s = StyleSheet.create({
     borderColor: colors.line,
   },
   undoText: { color: colors.text, fontFamily: fonts.bold, fontSize: 14 },
+  streakHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  streakRow: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 8 },
+  streakBadge: {
+    color: colors.accent,
+    backgroundColor: colors.accentSoft,
+    fontFamily: fonts.mono,
+    fontSize: 11,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: radius.control,
+    overflow: "hidden",
+  },
+  streakMeta: { color: colors.muted, fontFamily: fonts.regular, fontSize: 13 },
+  streakAction: { color: colors.accent, fontFamily: fonts.bold, fontSize: 15 },
+  streakBarRow: { flexDirection: "row", gap: 3 },
+  streakDot: { flex: 1, height: 6, borderRadius: 3, backgroundColor: colors.line },
 });

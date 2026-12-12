@@ -45,6 +45,26 @@ export type LevelOverride = {
   at: string;
 };
 
+export type StreakChallengePresetId =
+  | "steady_builder"
+  | "progressive_ramp"
+  | "daily_habit";
+
+/** Personal 30-day progressive streak challenge stored locally on the phone. */
+export type StreakChallengeConfig = {
+  id: string;
+  preset: StreakChallengePresetId;
+  /** First calendar day (Day 1) of the 30-day challenge. */
+  startDay: DayKey;
+  durationDays: number;
+  startTarget: number;
+  endTarget: number;
+  /** Lighter 50% active-recovery target on days 7, 14, 21, 28 (min 5). */
+  includeRecoveryDays: boolean;
+  /** When true, today's progressive challenge target drives the daily pushup target. */
+  syncDailyTarget: boolean;
+};
+
 export type AppData = {
   version: 1;
   /** First day of the programme. Weeks are counted from the Monday of this day's week. */
@@ -57,4 +77,6 @@ export type AppData = {
   levelOverrides: Partial<Record<WorkoutKind, LevelOverride>>;
   /** Manual daily pushup target that applies from `week` onwards, before later automatic adjustments. */
   dailyTargetOverride: { week: number; target: number } | null;
+  /** Optional active 30-day streak challenge. */
+  streakChallenge?: StreakChallengeConfig | null;
 };

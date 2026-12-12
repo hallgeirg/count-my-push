@@ -7,6 +7,8 @@ import { LoadingHint } from "./components/LoadingHint";
 import { QuickAddBar } from "./components/QuickAddBar";
 import { RecentEntries } from "./components/RecentEntries";
 import { SettingsSheet } from "./components/SettingsSheet";
+import { StreakChallengeCard } from "./components/StreakChallengeCard";
+import { WebcamCounterSheet } from "./components/WebcamCounterSheet";
 import {
   deleteEntry,
   fetchState,
@@ -39,6 +41,11 @@ export default function App() {
   const [backgroundError, setBackgroundError] = useState<string | null>(null);
   const displayedError = error ?? backgroundError;
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [webcamOpen, setWebcamOpen] = useState(false);
+  const [snapshotDayKey, setSnapshotDayKey] = useState(() =>
+    calendarDayKeyInTimeZone(timeZone),
+  );
+  const historyFromRef = useRef<string | undefined>(undefined);
   const [toast, setToast] = useState<string | null>(null);
   const [toastVariant, setToastVariant] = useState<"success" | "milestone">(
     "success",
@@ -73,10 +80,12 @@ export default function App() {
     if (pendingAddsRef.current > 0) return;
     const request = ++stateRequestRef.current;
     try {
-      const s = await fetchState(timeZone);
+      const s = await fetchState(timeZone, historyFromRef.current);
       if (request !== stateRequestRef.current || pendingAddsRef.current > 0) return;
+      const snapshotDay = calendarDayKeyInTimeZone(timeZone);
       setState(s);
-      lastCalendarDayRef.current = calendarDayKeyInTimeZone(timeZone);
+      setSnapshotDayKey(snapshotDay);
+      lastCalendarDayRef.current = snapshotDay;
       setBackgroundError(null);
     } catch (error) {
       // Ignore failures from a reading invalidated by newer user activity.
@@ -93,6 +102,17 @@ export default function App() {
       );
     });
   }, [refresh]);
+
+  const handleHistoryFromChange = useCallback(
+    (next: string | undefined) => {
+      if (historyFromRef.current === next) return;
+      historyFromRef.current = next;
+      // Expanding the challenge history range refreshes in the background so open sheets
+      // never unmount or flash a full loading screen.
+      if (next) refreshInBackground();
+    },
+    [refreshInBackground],
+  );
 
   const loadState = useCallback(async () => {
     setLoading(true);
@@ -155,8 +175,11 @@ export default function App() {
     }, ms);
   }
 
-  async function onAdd(n: number) {
-    if (!state || n < 1) return;
+  async function onAdd(
+    n: number,
+    idempotencyKey?: string,
+  ): Promise<{ saved: boolean; error?: string }> {
+    if (!state || n < 1) return { saved: false, error: "Invalid rep count." };
     pendingAddsRef.current += 1;
     stateRequestRef.current += 1;
     setError(null);
@@ -189,8 +212,11 @@ export default function App() {
       shouldCelebrateMilestone ? "milestone" : "success",
     );
 
+    let saved = false;
+    let saveErrorMsg: string | undefined;
     try {
-      const { entry } = await postEntry(n);
+      const { entry } = await postEntry(n, idempotencyKey);
+      saved = true;
       setState((prev) => {
         if (!prev) return prev;
         return {
@@ -214,7 +240,8 @@ export default function App() {
           recentEntries: prev.recentEntries.filter((r) => r.id !== optimisticId),
         };
       });
-      setError(e instanceof Error ? e.message : "Could not log set.");
+      saveErrorMsg = e instanceof Error ? e.message : "Could not log set.";
+      setError(saveErrorMsg);
     } finally {
       pendingAddsRef.current -= 1;
       stateRequestRef.current += 1;
@@ -231,6 +258,7 @@ export default function App() {
         }
       }
     }
+    return saved ? { saved: true } : { saved: false, error: saveErrorMsg };
   }
 
   async function onDelete(id: number) {
@@ -259,6 +287,14 @@ export default function App() {
     await patchSettings(payload.quickAdd);
     await refresh();
   }
+
+  async function onApplyDailyGoal(dailyGoal: number) {
+    stateRequestRef.current += 1;
+    await patchGoals({ dailyGoal });
+    await refresh();
+  }
+
+  const todayKey = calendarDayKeyInTimeZone(timeZone);
 
   return (
     <main
@@ -292,27 +328,63 @@ export default function App() {
             One tap to log. Let the ring do the cheering.
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => setSettingsOpen(true)}
-          style={{
-            minWidth: 44,
-            minHeight: 44,
-            borderRadius: 14,
-            border: "1px solid var(--line)",
-            background: "rgba(255,255,255,0.04)",
-            color: "var(--text)",
-            cursor: "pointer",
-            fontWeight: 800,
-            fontSize: 20,
-            lineHeight: 1,
-            display: "grid",
-            placeItems: "center",
-          }}
-          aria-label="Open settings"
-        >
-          <span aria-hidden>⚙</span>
-        </button>
+        <div style={{ display: "flex", gap: 8 }}>
+          <button
+            type="button"
+            onClick={() => setWebcamOpen(true)}
+            disabled={!state}
+            style={{
+              minWidth: 44,
+              minHeight: 44,
+              borderRadius: 14,
+              border: "1px solid var(--line)",
+              background: "rgba(255,255,255,0.04)",
+              color: "var(--text)",
+              cursor: state ? "pointer" : "not-allowed",
+              opacity: state ? 1 : 0.45,
+              display: "grid",
+              placeItems: "center",
+            }}
+            aria-label="Open camera rep counter"
+            title="Auto-count reps with webcam"
+          >
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.9"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M4 8a2 2 0 0 1 2-2h2l1.4-2h5.2L16 6h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8Z" />
+              <circle cx="12" cy="12.5" r="3.2" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            onClick={() => setSettingsOpen(true)}
+            style={{
+              minWidth: 44,
+              minHeight: 44,
+              borderRadius: 14,
+              border: "1px solid var(--line)",
+              background: "rgba(255,255,255,0.04)",
+              color: "var(--text)",
+              cursor: "pointer",
+              fontWeight: 800,
+              fontSize: 20,
+              lineHeight: 1,
+              display: "grid",
+              placeItems: "center",
+            }}
+            aria-label="Open settings"
+          >
+            <span aria-hidden>⚙</span>
+          </button>
+        </div>
       </motion.header>
 
       {loading ? <LoadingHint /> : null}
@@ -435,6 +507,19 @@ export default function App() {
             <QuickAddBar amounts={state.quickAdd} onAdd={onAdd} />
           </motion.div>
 
+          <motion.div variants={dashItem}>
+            <StreakChallengeCard
+              todayKey={todayKey}
+              snapshotDayKey={snapshotDayKey}
+              todayTotal={state.totals.daily}
+              dailyGoal={state.goals.dailyGoal}
+              historyStartDay={state.historyStartDay}
+              dailyHistory={state.dailyHistory}
+              onApplyDailyGoal={onApplyDailyGoal}
+              onHistoryFromChange={handleHistoryFromChange}
+            />
+          </motion.div>
+
           <motion.div variants={dashItem} style={{ width: "100%" }}>
             <RecentEntries
               entries={state.recentEntries}
@@ -452,6 +537,15 @@ export default function App() {
           goals={state.goals}
           quickAdd={state.quickAdd}
           onSave={onSaveSettings}
+        />
+      ) : null}
+
+      {state ? (
+        <WebcamCounterSheet
+          open={webcamOpen}
+          onClose={() => setWebcamOpen(false)}
+          onLogReps={onAdd}
+          remainingGoal={Math.max(0, state.goals.dailyGoal - state.totals.daily)}
         />
       ) : null}
 
