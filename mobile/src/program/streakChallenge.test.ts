@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { addDays, fromDayKey } from "./dates";
-import { todayPlan } from "./progression";
+import { emptyData } from "../store/migrate";
+import { goalTotals, todayPlan } from "./progression";
 import {
   activeChallengeTargetForDay,
   buildMobileMilestoneShareText,
   createStreakChallengeConfig,
-  dailyPushupTotalsWithSessions,
   evaluateStreakChallenge,
   targetForChallengeDay,
 } from "./streakChallenge";
@@ -14,19 +14,10 @@ import type { AppData } from "./types";
 const START = "2026-12-01"; // Tuesday
 
 function makeData(partial: Partial<AppData> = {}): AppData {
-  return {
-    version: 1,
-    startDay: START,
-    quickAdd: [5, 10, 20],
-    pushEntries: [],
-    dailyEffort: {},
-    sessions: [],
-    levelOverrides: {},
-    dailyTargetOverride: null,
-    streakChallenge: null,
-    ...partial,
-  };
+  return { ...emptyData(START), onboarded: true, ...partial };
 }
+
+const pushups = (d: AppData, now: Date) => todayPlan(d, now).goals.find((g) => g.goal.id === "pushups")!;
 
 describe("30-day streak challenge (mobile)", () => {
   it("computes progressive daily targets and lighter weekly recovery days", () => {
@@ -43,7 +34,7 @@ describe("30-day streak challenge (mobile)", () => {
 
   it("counts both daily pushup entries and push workout sessions toward challenge days", () => {
     const d = makeData({
-      pushEntries: [{ id: "e1", count: 10, at: fromDayKey(START).toISOString() }],
+      entries: [{ id: "e1", goalId: "pushups", count: 10, day: START, at: fromDayKey(START).toISOString() }],
       sessions: [
         {
           id: "s1",
@@ -63,11 +54,11 @@ describe("30-day streak challenge (mobile)", () => {
         },
       ],
     });
-    const totals = dailyPushupTotalsWithSessions(d);
+    const totals = goalTotals(d, "pushups");
     expect(totals.get(START)).toBe(25);
   });
 
-  it("drives todayPlan.dailyTarget when syncDailyTarget is enabled inside the 30-day window", () => {
+  it("drives the pushup goal when syncDailyTarget is enabled inside the 30-day window", () => {
     const cfg = createStreakChallengeConfig("progressive_ramp", START, {
       startTarget: 20,
       endTarget: 50,
@@ -79,14 +70,15 @@ describe("30-day streak challenge (mobile)", () => {
     expect(activeChallengeTargetForDay(cfg, day10)).toBe(expected);
     expect(activeChallengeTargetForDay(cfg, addDays(START, 30))).toBeNull();
 
-    const plan = todayPlan(makeData({ streakChallenge: cfg }), fromDayKey(day10));
-    expect(plan.dailyTarget).toBe(expected);
+    const plan = pushups(makeData({ streakChallenge: cfg }), fromDayKey(day10));
+    expect(plan.fromChallenge).toBe(true);
+    expect(plan.target).toBe(expected);
 
-    const unsynced = todayPlan(
+    const unsynced = pushups(
       makeData({ streakChallenge: { ...cfg, syncDailyTarget: false } }),
       fromDayKey(day10),
     );
-    expect(unsynced.dailyTarget).not.toBe(expected);
+    expect(unsynced.target).not.toBe(expected);
   });
 
   it("unlocks Norwegian milestones and formats clean share text", () => {
@@ -114,7 +106,7 @@ describe("30-day streak challenge (mobile)", () => {
     expect(snap.latestUnlockedMilestone?.id).toBe("streak_7");
   });
 
-  it("includes push session reps in todayPlan.dailyDone when synced 30-day challenge is active", () => {
+  it("schedules pushups on the push day, and counts the session, while a synced challenge is active", () => {
     const monday = "2026-11-30"; // Monday (heavy push day)
     const cfg = createStreakChallengeConfig("daily_habit", monday, {
       startTarget: 15,
@@ -135,9 +127,6 @@ describe("30-day streak challenge (mobile)", () => {
         },
       ],
     });
-    const plan = todayPlan(d, fromDayKey(monday));
-    expect(plan.syncedChallengeActive).toBe(true);
-    expect(plan.dailyTarget).toBe(15);
-    expect(plan.dailyDone).toBe(15);
+    expect(pushups(d, fromDayKey(monday))).toMatchObject({ scheduled: true, fromChallenge: true, target: 15, done: 15 });
   });
 });

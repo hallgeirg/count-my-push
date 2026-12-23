@@ -1,6 +1,5 @@
-import { addDays, dayKey, daysBetween } from "./dates";
+import { addDays, daysBetween } from "./dates";
 import type {
-  AppData,
   DayKey,
   StreakChallengeConfig,
   StreakChallengePresetId,
@@ -83,28 +82,6 @@ export type StreakChallengeSnapshot = {
   latestUnlockedMilestone: StreakMilestone | null;
   nextMilestone: StreakMilestone | null;
 };
-
-/**
- * Pushups per day counting both daily pushup entries and completed `push` sessions,
- * matching the Make More Health backend activity rule (`docs/health-api.md`).
- */
-export function dailyPushupTotalsWithSessions(
-  data: Pick<AppData, "pushEntries" | "sessions">,
-): Map<DayKey, number> {
-  const totals = new Map<DayKey, number>();
-  for (const e of data.pushEntries) {
-    const key = dayKey(new Date(e.at));
-    totals.set(key, (totals.get(key) ?? 0) + e.count);
-  }
-  for (const s of data.sessions) {
-    if (s.prescription.kind !== "push") continue;
-    const reps = s.sets.reduce((sum, n) => sum + n, 0);
-    if (reps > 0) {
-      totals.set(s.day, (totals.get(s.day) ?? 0) + reps);
-    }
-  }
-  return totals;
-}
 
 /** Progressive daily target for 1-based `dayNumber` in [1..durationDays]. */
 export function targetForChallengeDay(

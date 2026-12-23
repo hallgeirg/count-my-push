@@ -9,73 +9,114 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { AppState } from "react-native";
 import { LADDERS } from "../program/catalog";
-import { dayKey, programWeek } from "../program/dates";
+import { dayKey } from "../program/dates";
 import type {
   AppData,
   DayKey,
   Effort,
+  Goal,
   SessionLog,
   StreakChallengeConfig,
   WorkoutKind,
 } from "../program/types";
+import {
+  completeSetup,
+  logEntry,
+  restartProgram,
+  saveGoal,
+  setSchedule,
+  setStreakChallenge,
+  type Setup,
+} from "./changes";
+import { trackFromToday } from "../social/secureSession";
+import { emptyData, migrate, newId } from "./migrate";
 
+/** Kept from the first release; `migrate` upgrades what is stored under it. */
 const STORAGE_KEY = "count-my-push:v1";
-
-export function emptyData(today: DayKey = dayKey(new Date())): AppData {
-  return {
-    version: 1,
-    startDay: today,
-    quickAdd: [5, 10, 20],
-    pushEntries: [],
-    dailyEffort: {},
-    sessions: [],
-    levelOverrides: {},
-    dailyTargetOverride: null,
-    streakChallenge: null,
-  };
-}
-
-export function newId(): string {
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-}
+/** What was stored before the last upgrade, or what could not be read. Never read by the app. */
+const BACKUP_KEY = "count-my-push:backup";
 
 type Actions = {
-  addPush: (count: number) => string;
-  removePush: (id: string) => void;
-  setDailyEffort: (day: DayKey, effort: Effort | null) => void;
+  /** Logs an amount for a goal, today unless a past `day` is given. */
+  addEntry: (goalId: string, count: number, day?: DayKey) => void;
+  removeEntry: (id: string) => void;
+  setDailyEffort: (goalId: string, day: DayKey, effort: Effort | null) => void;
   saveSession: (log: Omit<SessionLog, "id">) => void;
-  setQuickAdd: (amounts: number[]) => void;
-  setDailyTarget: (target: number) => void;
+  deleteSession: (id: string) => void;
+  saveGoal: (goal: Goal) => void;
+  removeGoal: (id: string) => void;
+  setSchedule: (schedule: (WorkoutKind | null)[]) => void;
   setLevel: (kind: WorkoutKind, levelIndex: number) => void;
+  completeSetup: (setup: Setup) => void;
+  /** Sets or ends the challenge; it counts pushups, so the pushup goal comes along. */
   setStreakChallenge: (challenge: StreakChallengeConfig | null) => void;
+  /** Keeps goals and the log, clears levels and sessions, and opens setup again. */
   restartProgram: () => void;
 };
 
-type ContextValue = { data: AppData | null; error: string | null } & Actions;
+type ContextValue = {
+  data: AppData | null;
+  error: string | null;
+  /** The log could not be read: `data` is an empty stand-in that is neither saved nor synced. */
+  unreadable: boolean;
+  /** The local day now. Follows midnight, time zone changes and returning to the app. */
+  today: DayKey;
+} & Actions;
 
 const AppDataContext = createContext<ContextValue | null>(null);
 
 export function AppDataProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<AppData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [today, setToday] = useState<DayKey>(() => dayKey(new Date()));
+  const [unreadable, setUnreadable] = useState(false);
   const loaded = useRef(false);
 
   useEffect(() => {
+    const check = () => setToday(dayKey(new Date()));
+    const timer = setInterval(check, 15_000);
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") check();
+    });
+    return () => {
+      clearInterval(timer);
+      sub.remove();
+    };
+  }, []);
+
+  useEffect(() => {
     let cancelled = false;
-    Storage.getItemAsync(STORAGE_KEY)
-      .then((raw) => {
-        if (cancelled) return;
-        const parsed = raw ? ({ ...emptyData(), ...JSON.parse(raw) } as AppData) : emptyData();
-        loaded.current = true;
-        setData(parsed);
-      })
-      .catch((e: unknown) => {
-        if (cancelled) return;
-        setError(e instanceof Error ? e.message : "Kunne ikke lese lagrede data.");
-        loaded.current = true;
-        setData(emptyData());
-      });
+    async function load() {
+      const raw = await Storage.getItemAsync(STORAGE_KEY);
+      let next: AppData;
+      let failed = false;
+      let upgraded = false;
+      try {
+        const stored: unknown = raw ? JSON.parse(raw) : null;
+        next = migrate(stored);
+        upgraded = (stored as { version?: number } | null)?.version !== next.version;
+      } catch {
+        next = emptyData();
+        failed = true;
+      }
+      // Keep the old log before the first save replaces it. If that fails, nothing is replaced.
+      if (raw && (upgraded || failed)) await Storage.setItemAsync(BACKUP_KEY, raw);
+      // «Sammen» must not take the empty log for a deleted one and clear the server's copy.
+      if (failed) await trackFromToday();
+      if (cancelled) return;
+      if (failed) setError("Kunne ikke lese lagrede data. En kopi ligger igjen på telefonen.");
+      loaded.current = true;
+      setData(next);
+    }
+    load().catch(() => {
+      if (cancelled) return;
+      // Storage itself failed: leave `loaded` false so nothing is written over the log.
+      setUnreadable(true);
+      setError("Kunne ikke lese lagrede data. Lukk appen helt og åpne den igjen. Det du logger nå, blir ikke lagret.");
+      setData(emptyData());
+    });
     return () => {
       cancelled = true;
     };
@@ -94,34 +135,35 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
 
   const actions = useMemo<Actions>(
     () => ({
-      addPush(count) {
-        const id = newId();
-        const at = new Date().toISOString();
-        update((d) => ({ ...d, pushEntries: [...d.pushEntries, { id, count, at }] }));
-        return id;
+      addEntry(goalId, count, day) {
+        const now = new Date();
+        update((d) => logEntry(d, goalId, count, now, day));
       },
-      removePush(id) {
-        update((d) => ({ ...d, pushEntries: d.pushEntries.filter((e) => e.id !== id) }));
+      removeEntry(id) {
+        update((d) => ({ ...d, entries: d.entries.filter((e) => e.id !== id) }));
       },
-      setDailyEffort(day, effort) {
+      setDailyEffort(goalId, day, effort) {
         update((d) => {
-          const dailyEffort = { ...d.dailyEffort };
-          if (effort) dailyEffort[day] = effort;
-          else delete dailyEffort[day];
-          return { ...d, dailyEffort };
+          const forGoal = { ...d.dailyEffort[goalId] };
+          if (effort) forGoal[day] = effort;
+          else delete forGoal[day];
+          return { ...d, dailyEffort: { ...d.dailyEffort, [goalId]: forGoal } };
         });
       },
       saveSession(log) {
         update((d) => ({ ...d, sessions: [...d.sessions, { ...log, id: newId() }] }));
       },
-      setQuickAdd(amounts) {
-        update((d) => ({ ...d, quickAdd: amounts }));
+      deleteSession(id) {
+        update((d) => ({ ...d, sessions: d.sessions.filter((s) => s.id !== id) }));
       },
-      setDailyTarget(target) {
-        update((d) => {
-          const week = Math.max(0, programWeek(d.startDay, dayKey(new Date())));
-          return { ...d, dailyTargetOverride: { week, target } };
-        });
+      saveGoal(goal) {
+        update((d) => saveGoal(d, goal, dayKey(new Date())));
+      },
+      removeGoal(id) {
+        update((d) => ({ ...d, goals: d.goals.filter((g) => g.id !== id) }));
+      },
+      setSchedule(schedule) {
+        update((d) => setSchedule(d, schedule, dayKey(new Date())));
       },
       setLevel(kind, levelIndex) {
         const level = LADDERS[kind].levels[levelIndex];
@@ -134,22 +176,20 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
           },
         }));
       },
+      completeSetup(setup) {
+        update((d) => completeSetup(d, setup, dayKey(new Date())));
+      },
       setStreakChallenge(challenge) {
-        update((d) => ({ ...d, streakChallenge: challenge }));
+        update((d) => setStreakChallenge(d, challenge, dayKey(new Date())));
       },
       restartProgram() {
-        update((d) => ({
-          ...emptyData(),
-          quickAdd: d.quickAdd,
-          pushEntries: d.pushEntries,
-          streakChallenge: d.streakChallenge ?? null,
-        }));
+        update((d) => restartProgram(d, dayKey(new Date())));
       },
     }),
     [update],
   );
 
-  const value = useMemo(() => ({ data, error, ...actions }), [data, error, actions]);
+  const value = useMemo(() => ({ data, error, unreadable, today, ...actions }), [data, error, unreadable, today, actions]);
   return <AppDataContext.Provider value={value}>{children}</AppDataContext.Provider>;
 }
 

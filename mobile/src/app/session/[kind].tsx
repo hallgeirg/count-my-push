@@ -1,7 +1,7 @@
 import * as Haptics from "expo-haptics";
-import { router, Stack, useLocalSearchParams } from "expo-router";
+import { router, Stack, useLocalSearchParams, usePreventRemove } from "expo-router";
 import { useEffect, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Button, Card, EffortPicker, Eyebrow, Stepper, styles as ui } from "../../components/ui";
 import {
   registerSessionCameraListener,
@@ -51,6 +51,22 @@ function Session({ kind, initial }: { kind: WorkoutKind; initial: Prescription }
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
     }
   }, [restEndsAt, restLeft]);
+
+  // A swipe or «Avbryt» in the middle of a workout would silently throw away the finished sets.
+  const [discarding, setDiscarding] = useState(false);
+  usePreventRemove(completed > 0 && !saved && !discarding, ({ repeat }) => {
+    Alert.alert("Avbryte økta?", "Settene du har gjort, blir ikke lagret.", [
+      { text: "Fortsett økta", style: "cancel" },
+      {
+        text: "Avbryt økta",
+        style: "destructive",
+        onPress: () => {
+          setDiscarding(true);
+          repeat();
+        },
+      },
+    ]);
+  });
 
   const canAutoCount = supportsSessionCameraCounting(kind, level);
 

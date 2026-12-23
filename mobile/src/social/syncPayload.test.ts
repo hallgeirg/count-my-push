@@ -1,11 +1,20 @@
 import { describe, expect, it } from "vitest";
-import type { SessionLog } from "../program/types";
+import { dayKey } from "../program/dates";
+import type { LogEntry, SessionLog } from "../program/types";
 import { buildSyncPayload } from "./syncPayload";
 
 // Local noon on Monday 2026-11-16.
 const NOW = new Date(2026, 10, 16, 12);
 
 const at = (y: number, m: number, d: number, h = 12) => new Date(y, m - 1, d, h).toISOString();
+
+const entry = (id: string, goalId: string, count: number, iso: string): LogEntry => ({
+  id,
+  goalId,
+  count,
+  at: iso,
+  day: dayKey(new Date(iso)),
+});
 
 function session(partial: Partial<SessionLog> = {}): SessionLog {
   return {
@@ -21,7 +30,7 @@ function session(partial: Partial<SessionLog> = {}): SessionLog {
 
 describe("buildSyncPayload", () => {
   it("sends a 120-day window ending today", () => {
-    const p = buildSyncPayload({ pushEntries: [], sessions: [] }, NOW);
+    const p = buildSyncPayload({ entries: [], sessions: [] }, NOW);
     expect(p.today).toBe("2026-11-16");
     expect(p.since).toBe("2026-07-20");
   });
@@ -29,10 +38,10 @@ describe("buildSyncPayload", () => {
   it("adds the local day to entries and drops those before the window", () => {
     const p = buildSyncPayload(
       {
-        pushEntries: [
-          { id: "old", count: 10, at: at(2026, 7, 19) },
-          { id: "first", count: 10, at: at(2026, 7, 20, 0) },
-          { id: "late", count: 20, at: at(2026, 11, 15, 23) },
+        entries: [
+          entry("old", "pushups", 10, at(2026, 7, 19)),
+          entry("first", "pushups", 10, at(2026, 7, 20, 0)),
+          entry("late", "pushups", 20, at(2026, 11, 15, 23)),
         ],
         sessions: [],
       },
@@ -44,13 +53,14 @@ describe("buildSyncPayload", () => {
     ]);
   });
 
-  it("leaves out entries the API would reject", () => {
+  it("leaves out entries the API would reject and goals other than pushups", () => {
     const p = buildSyncPayload(
       {
-        pushEntries: [
-          { id: "zero", count: 0, at: at(2026, 11, 16) },
-          { id: "huge", count: 501, at: at(2026, 11, 16) },
-          { id: "ok", count: 500, at: at(2026, 11, 16) },
+        entries: [
+          entry("zero", "pushups", 0, at(2026, 11, 16)),
+          entry("huge", "pushups", 501, at(2026, 11, 16)),
+          entry("ok", "pushups", 500, at(2026, 11, 16)),
+          entry("plank", "plank", 60, at(2026, 11, 16)),
         ],
         sessions: [],
       },
@@ -59,9 +69,22 @@ describe("buildSyncPayload", () => {
     expect(p.entries.map((e) => e.id)).toEqual(["ok"]);
   });
 
+  it("does not reach back before this phone started when a forgotten day is logged", () => {
+    const late = { ...entry("late", "pushups", 10, at(2026, 11, 15)), late: true as const };
+    const p = buildSyncPayload({ entries: [late], sessions: [] }, NOW, "2026-11-16");
+    expect(p).toMatchObject({ since: "2026-11-16", entries: [] });
+    // Once tracked, the forgotten day is sent like any other.
+    expect(buildSyncPayload({ entries: [late], sessions: [] }, NOW, "2026-11-10").entries).toHaveLength(1);
+  });
+
+  it("keeps the day an entry was logged on when the phone has moved to another time zone", () => {
+    const moved = { ...entry("late", "pushups", 10, at(2026, 11, 15, 23)), day: "2026-11-14" };
+    expect(buildSyncPayload({ entries: [moved], sessions: [] }, NOW).entries[0]!.day).toBe("2026-11-14");
+  });
+
   it("flattens sessions to the API shape", () => {
     const p = buildSyncPayload(
-      { pushEntries: [], sessions: [session(), session({ id: "old", day: "2026-07-01" })] },
+      { entries: [], sessions: [session(), session({ id: "old", day: "2026-07-01" })] },
       NOW,
     );
     expect(p.sessions).toEqual([
@@ -78,14 +101,14 @@ describe("buildSyncPayload", () => {
   });
 
   it("never replaces server history from before this phone started tracking", () => {
-    const empty = buildSyncPayload({ pushEntries: [], sessions: [] }, NOW, "2026-11-10");
+    const empty = buildSyncPayload({ entries: [], sessions: [] }, NOW, "2026-11-10");
     expect(empty.since).toBe("2026-11-10");
     expect(empty.entries).toEqual([]);
   });
 
   it("still includes older local records when the install marker is newer", () => {
     const p = buildSyncPayload(
-      { pushEntries: [{ id: "a", count: 5, at: new Date(2026, 10, 1, 9).toISOString() }], sessions: [] },
+      { entries: [entry("a", "pushups", 5, new Date(2026, 10, 1, 9).toISOString())], sessions: [] },
       NOW,
       "2026-11-10",
     );

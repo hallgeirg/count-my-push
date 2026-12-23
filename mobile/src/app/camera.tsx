@@ -24,6 +24,7 @@ import {
   type FormCue,
   type RepPhase,
 } from "../pose/repValidator";
+import { PUSHUP_GOAL_ID } from "../program/types";
 import { useAppData } from "../store/AppDataProvider";
 import { colors, fonts, radius } from "../theme";
 
@@ -55,7 +56,7 @@ export default function CameraCounterScreen() {
   const targetReps =
     Number.isFinite(parsedTarget) && parsedTarget > 0 ? parsedTarget : null;
 
-  const { addPush } = useAppData();
+  const { addEntry } = useAppData();
   const NativePoseView = useMemo(() => getNativePushupPoseView(), []);
   const nativeSupported = NativePoseView != null && isNativePoseAvailable();
 
@@ -269,7 +270,7 @@ export default function CameraCounterScreen() {
             {
               text: "Lagre i dag",
               onPress: () => {
-                addPush(repCount);
+                addEntry(PUSHUP_GOAL_ID, repCount);
                 if (hapticsEnabled) {
                   void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
                 }
@@ -281,7 +282,7 @@ export default function CameraCounterScreen() {
         return;
       }
     } else {
-      addPush(repCount);
+      addEntry(PUSHUP_GOAL_ID, repCount);
     }
     if (hapticsEnabled) {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);

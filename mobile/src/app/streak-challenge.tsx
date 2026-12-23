@@ -16,21 +16,21 @@ import {
   type MilestoneCardHandle,
 } from "../components/MilestoneCard";
 import { Button, Card, Eyebrow, Stepper, styles as ui } from "../components/ui";
-import { dayKey, fromDayKey } from "../program/dates";
+import { fromDayKey } from "../program/dates";
+import { goalTotals } from "../program/progression";
 import {
   STREAK_PRESETS,
   buildMobileMilestoneShareText,
   createStreakChallengeConfig,
-  dailyPushupTotalsWithSessions,
   evaluateStreakChallenge,
   type StreakMilestone,
 } from "../program/streakChallenge";
-import type { StreakChallengePresetId } from "../program/types";
+import { PUSHUP_GOAL_ID, type StreakChallengePresetId } from "../program/types";
 import { useAppData } from "../store/AppDataProvider";
 import { colors, fonts, radius } from "../theme";
 
 export default function StreakChallengeScreen() {
-  const { data, setStreakChallenge } = useAppData();
+  const { data, today, setStreakChallenge } = useAppData();
   const [preset, setPreset] = useState<StreakChallengePresetId>("steady_builder");
   const [startTarget, setStartTarget] = useState(10);
   const [endTarget, setEndTarget] = useState(40);
@@ -43,7 +43,6 @@ export default function StreakChallengeScreen() {
 
   const cardRef = useRef<MilestoneCardHandle | null>(null);
 
-  const today = dayKey(new Date());
   const dateLabel = useMemo(
     () =>
       fromDayKey(today).toLocaleDateString("nb-NO", {
@@ -56,7 +55,7 @@ export default function StreakChallengeScreen() {
 
   const snapshot = useMemo(() => {
     if (!data?.streakChallenge) return null;
-    const totals = dailyPushupTotalsWithSessions(data);
+    const totals = goalTotals(data, PUSHUP_GOAL_ID);
     return evaluateStreakChallenge(data.streakChallenge, totals, today);
   }, [data, today]);
 
