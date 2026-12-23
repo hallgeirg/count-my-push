@@ -48,25 +48,29 @@ describe("buildSyncPayload", () => {
       NOW,
     );
     expect(p.entries).toEqual([
-      { id: "first", count: 10, at: at(2026, 7, 20, 0), day: "2026-07-20" },
-      { id: "late", count: 20, at: at(2026, 11, 15, 23), day: "2026-11-15" },
+      { id: "first", exercise: "pushups", count: 10, at: at(2026, 7, 20, 0), day: "2026-07-20" },
+      { id: "late", exercise: "pushups", count: 20, at: at(2026, 11, 15, 23), day: "2026-11-15" },
     ]);
   });
 
-  it("leaves out entries the API would reject and goals other than pushups", () => {
+  it("leaves out entries the API would reject and custom goals", () => {
     const p = buildSyncPayload(
       {
         entries: [
           entry("zero", "pushups", 0, at(2026, 11, 16)),
-          entry("huge", "pushups", 501, at(2026, 11, 16)),
+          entry("huge", "plank", 3601, at(2026, 11, 16)),
           entry("ok", "pushups", 500, at(2026, 11, 16)),
-          entry("plank", "plank", 60, at(2026, 11, 16)),
+          entry("plank", "plank", 3600, at(2026, 11, 16)),
+          entry("custom", "m4k2-abc123", 10, at(2026, 11, 16)),
         ],
         sessions: [],
       },
       NOW,
     );
-    expect(p.entries.map((e) => e.id)).toEqual(["ok"]);
+    expect(p.entries.map((e) => [e.id, e.exercise])).toEqual([
+      ["ok", "pushups"],
+      ["plank", "plank"],
+    ]);
   });
 
   it("does not reach back before this phone started when a forgotten day is logged", () => {
