@@ -207,14 +207,17 @@ export function todayPlan(data: AppData, now: Date = new Date()): TodayPlan {
   const workoutDone = workout != null && sessionsOnDay(data, day).some((s) => s.prescription.kind === workout);
   const weekDays = daysOfProgramWeek(data.startDay, week);
   const before = data.planThisWeek?.monday === mondayOf(day) ? data.planThisWeek.before : undefined;
+  // Days before the programme started were never planned.
+  const first = weekDays.findIndex((d) => d >= data.startDay);
   const catchUp = (Object.keys(LADDERS) as WorkoutKind[]).filter((kind) => {
-    const count = (p: readonly (WorkoutKind | null)[]) => p.filter((k) => k === kind).length;
+    const count = (p: readonly (WorkoutKind | null)[], from: number) =>
+      p.filter((k, i) => i >= from && k === kind).length;
     const soFar = weekDays.filter(
       (d) => d >= data.startDay && d <= day && plan[weekdayIndex(d)] === kind,
     ).length;
     // A workout moved to a later day is in the plan twice, but it is still one workout.
     const planned = before
-      ? Math.min(soFar, Math.max(count(before), count(data.schedule)) - count(plan.slice(weekday + 1)))
+      ? Math.min(soFar, Math.max(count(before, first), count(data.schedule, first)) - count(plan, weekday + 1))
       : soFar;
     const done = data.sessions.filter((s) => s.prescription.kind === kind && weekDays.includes(s.day)).length;
     const todaysCard = workout === kind && !workoutDone ? 1 : 0;

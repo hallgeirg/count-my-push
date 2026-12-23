@@ -120,6 +120,16 @@ describe("a workout moved to a later day", () => {
     expect(on(d, 4)).toEqual({ workout: null, catchUp: [] });
   });
 
+  it("is one workout in a first week that started midweek", () => {
+    const core = (offset: number) => ({ ...push(offset), id: `c${offset}`, prescription: startingPrescription("core") });
+    // Started Wednesday with situps Tuesday, Thursday and Saturday; Thursday is missed and moved to Sunday.
+    const started = data({ startDay: day(2), schedule: [null, "core", null, "core", null, "core", null] });
+    const d = setSchedule(started, [null, "core", null, null, null, "core", "core"], day(4));
+    expect(on(d, 4)).toEqual({ workout: null, catchUp: [] });
+    expect(on({ ...d, sessions: [core(5), core(6)] }, 6)).toEqual({ workout: "core", catchUp: [] });
+    expect(on(started, 4)).toEqual({ workout: null, catchUp: ["core"] });
+  });
+
   it("counts an extra workout as one more", () => {
     const d = setSchedule({ ...old, sessions: [push(0)] }, ["push", null, "push", null, null, null, null], day(1));
     expect(on(d, 3)).toEqual({ workout: null, catchUp: ["push"] });

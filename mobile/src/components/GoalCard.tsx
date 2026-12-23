@@ -34,7 +34,7 @@ export function GoalCard({
     <Card style={reached ? { borderColor: colors.good } : undefined}>
       <View style={s.header}>
         <View style={{ flex: 1, gap: 2 }}>
-          {!scheduled ? <Eyebrow>{isToday ? "Ikke planlagt i dag" : "Uten dagsmål denne dagen"}</Eyebrow> : null}
+          {!scheduled ? <Eyebrow>{isToday ? "Ikke planlagt i dag" : "Målet gjelder ikke denne dagen"}</Eyebrow> : null}
           {fromChallenge ? <Eyebrow>30-dagers streak</Eyebrow> : null}
           <Text style={ui.title}>{goal.name}</Text>
         </View>
