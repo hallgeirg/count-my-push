@@ -81,7 +81,7 @@ describe("health api", () => {
 
   it("keeps the session when the refresh fails for network reasons", async () => {
     const { api, onAuthLost } = setup([json(401, { error: "expired" }), new TypeError("Network request failed")]);
-    await expect(api.sync({ today: "2026-11-16", since: "2026-07-20", entries: [], sessions: [] })).rejects.toThrow(
+    await expect(api.sync({ today: "2026-11-16", since: "2026-07-20", exercises: ["pushups"], entries: [], sessions: [] })).rejects.toThrow(
       "Network request failed",
     );
     expect(onAuthLost).not.toHaveBeenCalled();
