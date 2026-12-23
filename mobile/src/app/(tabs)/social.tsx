@@ -111,6 +111,7 @@ function SignedIn() {
     challenges,
     syncFailed,
     loadFailed,
+    leaderboardFailed,
     refresh,
     loadSocial,
   } = useSocial();
@@ -192,7 +193,7 @@ function SignedIn() {
             <Text style={ui.body}>Ingen har logget {noun} denne uka ennå.</Text>
           )
         ) : (
-          <Text style={ui.body}>{loadFailed ? "Kunne ikke hente topplisten. Dra ned for å prøve igjen." : "Henter …"}</Text>
+          <Text style={ui.body}>{leaderboardFailed ? "Kunne ikke hente topplisten. Dra ned for å prøve igjen." : "Henter …"}</Text>
         )}
       </Card>
 

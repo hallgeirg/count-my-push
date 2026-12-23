@@ -60,8 +60,8 @@ All Make More Health users, this week's total of `exercise` (default `pushups`),
 - Only the invited user can respond (the creator gets 403, anyone else 404), and only while `pending` (otherwise 409). Accepting sets `startsOn = today` and `endsOn = startsOn + days - 1`. You cannot challenge yourself; an unknown friend code gives 404.
 - Only the challenge's exercise counts towards its totals.
 - `status` is computed on read: `pending`, `declined`, `active`, or `completed`.
-- **Most in period:** totals are pushups from `startsOn` to `endsOn`. Completed when `today > endsOn`; the higher total wins, a tie has no winner.
-- **First to target:** cumulative pushups from `startsOn`; the first to reach `target` (by entry/session time) wins and the challenge completes at once. If nobody reaches it by `endsOn`, it completes without a winner.
+- **Most in period:** totals are the exercise's amount from `startsOn` to `endsOn`. Completed when `today > endsOn`; the higher total wins, a tie has no winner.
+- **First to target:** cumulative amount from `startsOn`; the first to reach `target` (by entry/session time) wins and the challenge completes at once. If nobody reaches it by `endsOn`, it completes without a winner.
 - `daysLeft` = days from `today` to `endsOn` inclusive while active, otherwise null.
 
 ## Local development
