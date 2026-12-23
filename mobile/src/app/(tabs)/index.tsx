@@ -1,15 +1,17 @@
+import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { BrandMark } from "../../components/brand/BrandMark";
 import { HeroBackground } from "../../components/brand/HeroBackground";
 import { DayGoals } from "../../components/DayGoals";
 import { Button, Card, Eyebrow, Screen, styles as ui } from "../../components/ui";
 import { randomMilestoneLine, randomSuccessLine } from "../../lib/delight";
 import { LADDERS } from "../../program/catalog";
-import { WEEKDAY_LONG, dayKey } from "../../program/dates";
-import { currentPrescription, describePrescription, todayPlan } from "../../program/progression";
-import type { WorkoutKind } from "../../program/types";
+import { WEEKDAY_LONG } from "../../program/dates";
+import { currentPrescription, describePrescription, goalTotals, todayPlan } from "../../program/progression";
+import { evaluateStreakChallenge } from "../../program/streakChallenge";
+import { PUSHUP_GOAL_ID, type WorkoutKind } from "../../program/types";
 import { useAppData } from "../../store/AppDataProvider";
 import { colors, fonts, radius } from "../../theme";
 
@@ -39,10 +41,14 @@ export default function TodayScreen() {
   const today = todayPlan(data);
   const planned = today.goals.filter((g) => g.scheduled);
   const reached = planned.filter((g) => g.done >= g.target).length;
-  const logged = data.entries.filter((e) => dayKey(new Date(e.at)) === today.day).length;
+  const logged = data.entries.filter((e) => e.day === today.day).length;
   const parts = [...planned.map((g) => Math.min(1, g.target ? g.done / g.target : 1))];
   if (today.workout) parts.push(today.workoutDone ? 1 : 0);
   const progress = parts.length ? parts.reduce((a, b) => a + b, 0) / parts.length : REST_DAY_PROGRESS;
+  const pushups = today.goals.find((g) => g.goal.id === PUSHUP_GOAL_ID);
+  const streakSnapshot = data.streakChallenge
+    ? evaluateStreakChallenge(data.streakChallenge, goalTotals(data, PUSHUP_GOAL_ID), today.day)
+    : null;
 
   function onLogged(reachedGoal: boolean) {
     setMessage(reachedGoal ? randomMilestoneLine() : randomSuccessLine());
@@ -96,6 +102,22 @@ export default function TodayScreen() {
           />
           <Stat value={logged} label="Logget" active={logged > 0} spoken={`${logged} logginger i dag`} />
         </View>
+        {pushups || data.streakChallenge ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Tell pushups automatisk med kamera"
+            onPress={() => {
+              void Haptics.selectionAsync().catch(() => undefined);
+              const remaining = pushups?.scheduled ? pushups.target - pushups.done : 0;
+              router.push(remaining > 0 ? `/camera?target=${remaining}` : "/camera");
+            }}
+            style={({ pressed }) => [s.cameraRow, pressed && { opacity: 0.85 }]}
+          >
+            <View style={s.cameraDot} />
+            <Text style={s.cameraRowText}>Tell med kamera</Text>
+            <Text style={s.cameraRowMeta}>Auto · dybde + lås</Text>
+          </Pressable>
+        ) : null}
         <Text style={s.message} accessibilityLiveRegion="polite">
           {message ?? " "}
         </Text>
@@ -110,6 +132,72 @@ export default function TodayScreen() {
           <Button label="Legg til mål" onPress={() => router.push("/goal/new")} />
         </Card>
       ) : null}
+
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={
+          streakSnapshot
+            ? `30-dagers streak, dag ${streakSnapshot.currentDayNumber} av 30, ${streakSnapshot.currentStreak} dager på rad`
+            : "Start 30-dagers streak-utfordring"
+        }
+        onPress={() => {
+          void Haptics.selectionAsync().catch(() => undefined);
+          router.push("/streak-challenge");
+        }}
+        style={({ pressed }) => [pressed && { opacity: 0.92 }]}
+      >
+        <Card style={{ gap: 10 }}>
+          {streakSnapshot ? (
+            <>
+              <View style={s.streakHead}>
+                <Eyebrow>
+                  {streakSnapshot.isFinished
+                    ? "30-dagers streak · Fullført"
+                    : `30-dagers streak · Dag ${streakSnapshot.currentDayNumber}/30`}
+                </Eyebrow>
+                <Text style={s.streakBadge}>
+                  {streakSnapshot.isFinished
+                    ? `${streakSnapshot.daysHit}/30 nådd`
+                    : `${streakSnapshot.currentStreak}d på rad`}
+                </Text>
+              </View>
+              <View style={s.streakRow}>
+                <Text style={ui.strong}>
+                  {streakSnapshot.isFinished
+                    ? `${streakSnapshot.totalReps} pushups totalt`
+                    : `${streakSnapshot.todayDone} / ${streakSnapshot.todayTarget} i dag`}
+                </Text>
+                <Text style={s.streakMeta}>
+                  {streakSnapshot.latestUnlockedMilestone
+                    ? `Milepæl: ${streakSnapshot.latestUnlockedMilestone.title}`
+                    : "Se kurve & del kort →"}
+                </Text>
+              </View>
+              <View style={s.streakBarRow}>
+                {streakSnapshot.days.map((d) => (
+                  <View
+                    key={d.dayNumber}
+                    style={[
+                      s.streakDot,
+                      d.state === "hit" && { backgroundColor: colors.accent },
+                      d.state === "today" && { backgroundColor: colors.heroMuted },
+                      d.state === "partial" && { backgroundColor: colors.muted },
+                    ]}
+                  />
+                ))}
+              </View>
+            </>
+          ) : (
+            <View style={s.streakHead}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Eyebrow>30-dagers streak</Eyebrow>
+                <Text style={ui.strong}>Gradvis økende dagsmål & milepælskort</Text>
+              </View>
+              <Text style={s.streakAction}>Start →</Text>
+            </View>
+          )}
+        </Card>
+      </Pressable>
 
       {today.workout ? (
         <WorkoutCard
@@ -227,6 +315,20 @@ const s = StyleSheet.create({
     shadowOffset: { width: 0, height: 0 },
   },
   statLabel: { color: colors.heroEyebrow, fontFamily: fonts.mono, fontSize: 12, letterSpacing: 0.6, textTransform: "uppercase" },
+  cameraRow: {
+    minHeight: 44,
+    borderRadius: radius.control,
+    borderWidth: 1,
+    borderColor: colors.heroLine,
+    backgroundColor: "rgba(255,255,255,0.08)",
+    paddingHorizontal: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  cameraDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.heroEyebrow },
+  cameraRowText: { color: colors.heroText, fontFamily: fonts.bold, fontSize: 14, flex: 1 },
+  cameraRowMeta: { color: colors.heroMuted, fontFamily: fonts.mono, fontSize: 11 },
   message: { color: colors.heroEyebrow, fontFamily: fonts.regular, textAlign: "center", fontSize: 14, minHeight: 20, marginTop: -6, marginBottom: -8 },
   done: {
     alignSelf: "flex-start",
@@ -236,4 +338,20 @@ const s = StyleSheet.create({
     paddingVertical: 8,
   },
   doneText: { color: colors.good, fontFamily: fonts.bold, fontSize: 15 },
+  streakHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  streakRow: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 8 },
+  streakBadge: {
+    color: colors.accent,
+    backgroundColor: colors.accentSoft,
+    fontFamily: fonts.mono,
+    fontSize: 11,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: radius.control,
+    overflow: "hidden",
+  },
+  streakMeta: { color: colors.muted, fontFamily: fonts.regular, fontSize: 13 },
+  streakAction: { color: colors.accent, fontFamily: fonts.bold, fontSize: 15 },
+  streakBarRow: { flexDirection: "row", gap: 3 },
+  streakDot: { flex: 1, height: 6, borderRadius: 3, backgroundColor: colors.line },
 });

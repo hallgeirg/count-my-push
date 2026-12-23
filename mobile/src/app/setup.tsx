@@ -6,7 +6,7 @@ import { Button, Card, Chip, Eyebrow, PageTitle, Screen, Stepper, styles as ui }
 import { GOAL_PRESETS, LADDERS, UNIT_RULES } from "../program/catalog";
 import { currentPrescription } from "../program/progression";
 import type { AppData, Goal, LevelOverride, WorkoutKind } from "../program/types";
-import { currentWeek, useAppData } from "../store/AppDataProvider";
+import { useAppData } from "../store/AppDataProvider";
 import { goalFromPreset } from "../store/migrate";
 import { colors, fonts } from "../theme";
 
@@ -18,8 +18,7 @@ export default function SetupScreen() {
 }
 
 function Setup({ d }: { d: AppData }) {
-  const { completeSetup } = useAppData();
-  const week = currentWeek(d);
+  const { completeSetup, error } = useAppData();
   const [goals, setGoals] = useState<Goal[]>(d.goals);
   const [schedule, setSchedule] = useState(d.schedule);
   const [levels, setLevels] = useState(() =>
@@ -28,8 +27,9 @@ function Setup({ d }: { d: AppData }) {
   const kinds = (Object.keys(LADDERS) as WorkoutKind[]).filter((k) => schedule.includes(k));
 
   const toggle = (id: string) => {
-    const preset = GOAL_PRESETS.find((p) => p.id === id)!;
-    setGoals((gs) => (gs.some((g) => g.id === id) ? gs.filter((g) => g.id !== id) : [...gs, goalFromPreset(preset, week)]));
+    // Turning a goal off and on again brings back what it was, not the preset.
+    const goal = d.goals.find((g) => g.id === id) ?? goalFromPreset(GOAL_PRESETS.find((p) => p.id === id)!);
+    setGoals((gs) => (gs.some((g) => g.id === id) ? gs.filter((g) => g.id !== id) : [...gs, goal]));
   };
 
   function finish() {
@@ -48,6 +48,13 @@ function Setup({ d }: { d: AppData }) {
   return (
     <Screen>
       <PageTitle eyebrow="Kom i gang" title="Sett opp treningen" />
+      {error ? (
+        <Card style={{ backgroundColor: colors.dangerSoft, borderColor: colors.dangerSoft }}>
+          <Text style={{ color: colors.danger, fontFamily: fonts.bold }} accessibilityRole="alert">
+            {error}
+          </Text>
+        </Card>
+      ) : null}
       <Text style={ui.body}>Tre valg, så er du i gang. Alt kan endres senere.</Text>
 
       <Card>

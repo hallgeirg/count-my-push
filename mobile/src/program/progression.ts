@@ -1,5 +1,6 @@
 import { LADDERS, STARTING_LEVEL, UNIT_RULES } from "./catalog";
-import { dayKey, daysOfProgramWeek, programWeek, weekdayIndex } from "./dates";
+import { dayKey, daysOfProgramWeek, mondayOf, programWeek, weekdayIndex } from "./dates";
+import { activeChallengeTargetForDay } from "./streakChallenge";
 import {
   PUSHUP_GOAL_ID,
   type AppData,
@@ -71,17 +72,16 @@ export function currentPrescription(data: AppData, kind: WorkoutKind): Prescript
   return startingPrescription(kind);
 }
 
-/** Reps a session counts as, with per-side sets counted on both sides. */
+/** Reps a session counts as: the sum of its sets (per-side sets once), as on the server. */
 export function sessionReps(s: SessionLog): number {
-  const perSide = LADDERS[s.prescription.kind].levels[s.prescription.levelIndex]?.perSide;
-  return s.sets.reduce((a, b) => a + b, 0) * (perSide ? 2 : 1);
+  return s.sets.reduce((a, b) => a + b, 0);
 }
 
 /** A goal's total per day. Reps from push sessions count towards the pushup goal. */
 export function goalTotals(data: Pick<AppData, "entries" | "sessions">, goalId: string): Map<DayKey, number> {
   const totals = new Map<DayKey, number>();
   const add = (day: DayKey, n: number) => totals.set(day, (totals.get(day) ?? 0) + n);
-  for (const e of data.entries) if (e.goalId === goalId) add(dayKey(new Date(e.at)), e.count);
+  for (const e of data.entries) if (e.goalId === goalId) add(e.day, e.count);
   if (goalId === PUSHUP_GOAL_ID) {
     for (const s of data.sessions) if (s.prescription.kind === "push") add(s.day, sessionReps(s));
   }
@@ -116,7 +116,7 @@ function reviewWeek(
   totals: Map<DayKey, number>,
 ): WeekReview {
   const days = daysOfProgramWeek(data.startDay, week).filter(
-    (d) => d >= data.startDay && goal.days.includes(weekdayIndex(d)),
+    (d) => d >= data.startDay && d >= (goal.since ?? d) && goal.days.includes(weekdayIndex(d)),
   );
   const efforts: Effort[] = [];
   let hit = 0;
@@ -147,20 +147,27 @@ export type GoalProgress = {
   goal: Goal;
   target: number;
   done: number;
-  /** The goal applies on this weekday. */
+  /** The goal applies on this day. */
   scheduled: boolean;
+  /** An active 30-day streak challenge sets this day's target, every weekday. */
+  fromChallenge: boolean;
 };
 
 /** Every goal's target and total on a day, scheduled goals first. */
 export function goalsOnDay(data: AppData, day: DayKey): GoalProgress[] {
   const week = Math.max(0, programWeek(data.startDay, day));
   const weekday = weekdayIndex(day);
-  const list = data.goals.map((goal) => ({
-    goal,
-    target: goalTargetForWeek(data, goal, week),
-    done: goalTotals(data, goal.id).get(day) ?? 0,
-    scheduled: goal.days.includes(weekday),
-  }));
+  const challengeTarget = activeChallengeTargetForDay(data.streakChallenge, day);
+  const list = data.goals.map((goal) => {
+    const fromChallenge = goal.id === PUSHUP_GOAL_ID && challengeTarget != null;
+    return {
+      goal,
+      target: fromChallenge ? challengeTarget : goalTargetForWeek(data, goal, week),
+      done: goalTotals(data, goal.id).get(day) ?? 0,
+      scheduled: fromChallenge || goal.days.includes(weekday),
+      fromChallenge,
+    };
+  });
   return [...list.filter((g) => g.scheduled), ...list.filter((g) => !g.scheduled)];
 }
 
@@ -180,16 +187,22 @@ export function sessionsOnDay(data: AppData, day: DayKey): SessionLog[] {
   return data.sessions.filter((s) => s.day === day);
 }
 
+/** The workouts planned in the week starting `monday`, Monday first. */
+export function weekPlan(data: Pick<AppData, "schedule" | "planThisWeek">, monday: DayKey): (WorkoutKind | null)[] {
+  return data.planThisWeek?.monday === monday ? data.planThisWeek.workouts : data.schedule;
+}
+
 export function todayPlan(data: AppData, now: Date = new Date()): TodayPlan {
   const day = dayKey(now);
   const weekday = weekdayIndex(day);
   const week = Math.max(0, programWeek(data.startDay, day));
-  const workout = data.schedule[weekday] ?? null;
+  const plan = weekPlan(data, mondayOf(day));
+  const workout = plan[weekday] ?? null;
   const workoutDone = workout != null && sessionsOnDay(data, day).some((s) => s.prescription.kind === workout);
   const weekDays = daysOfProgramWeek(data.startDay, week);
   const catchUp = (Object.keys(LADDERS) as WorkoutKind[]).filter((kind) => {
     const planned = weekDays.filter(
-      (d) => d >= data.startDay && d <= day && data.schedule[weekdayIndex(d)] === kind,
+      (d) => d >= data.startDay && d <= day && plan[weekdayIndex(d)] === kind,
     ).length;
     const done = data.sessions.filter((s) => s.prescription.kind === kind && weekDays.includes(s.day)).length;
     const todaysCard = workout === kind && !workoutDone ? 1 : 0;

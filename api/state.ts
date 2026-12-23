@@ -22,7 +22,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const tz = resolveTimeZone(
       typeof req.query.tz === "string" ? req.query.tz : undefined,
     );
-    const b = getPeriodBounds(tz);
+    const historyFrom =
+      typeof req.query.historyFrom === "string"
+        ? req.query.historyFrom
+        : undefined;
+    const b = getPeriodBounds(tz, new Date(), historyFrom);
     const sql = getSql();
 
     const goalsRows = await sql`
@@ -48,7 +52,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return;
     }
 
-    const [dayRows, weekRows, monthRows] = await Promise.all([
+    const [dayRows, weekRows, monthRows, historyRows] = await Promise.all([
       sql`
         SELECT COALESCE(SUM(count), 0)::int AS total FROM entries
         WHERE performed_at >= ${b.dayStart} AND performed_at < ${b.dayEndExclusive}
@@ -61,7 +65,32 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         SELECT COALESCE(SUM(count), 0)::int AS total FROM entries
         WHERE performed_at >= ${b.monthStart} AND performed_at < ${b.monthEndExclusive}
       `,
+      sql`
+        SELECT count, performed_at AS "performedAt"
+        FROM entries
+        WHERE performed_at >= ${b.historyStart} AND performed_at < ${b.dayEndExclusive}
+      `,
     ]);
+
+    const dayFormatter = new Intl.DateTimeFormat("en-CA", {
+      timeZone: tz,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    });
+    const historyTotals = new Map<string, number>();
+    for (const row of historyRows as { count: number; performedAt: Date | string }[]) {
+      const date =
+        row.performedAt instanceof Date
+          ? row.performedAt
+          : new Date(row.performedAt);
+      const day = dayFormatter.format(date);
+      historyTotals.set(day, (historyTotals.get(day) ?? 0) + Number(row.count));
+    }
+    const dailyHistory = [...historyTotals.entries()]
+      .sort(([a], [bDay]) => (a < bDay ? -1 : a > bDay ? 1 : 0))
+      .map(([day, total]) => ({ day, total }));
+    const historyStartDay = dayFormatter.format(b.historyStart);
 
     const recent = await sql`
       SELECT id, count, performed_at AS "performedAt"
@@ -87,6 +116,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         weekly: w?.total ?? 0,
         monthly: m?.total ?? 0,
       },
+      historyStartDay,
+      dailyHistory,
       recentEntries: (
         recent as {
           id: bigint | number;

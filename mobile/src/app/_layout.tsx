@@ -43,6 +43,24 @@ export default function RootLayout() {
               }}
             />
             <Stack.Screen
+              name="camera"
+              options={{
+                presentation: "modal",
+                title: "Kameratelling",
+                headerTintColor: colors.accent,
+                headerTitleStyle: { fontFamily: fonts.bold, color: colors.text },
+              }}
+            />
+            <Stack.Screen
+              name="streak-challenge"
+              options={{
+                presentation: "modal",
+                title: "30-dagers streak",
+                headerTintColor: colors.accent,
+                headerTitleStyle: { fontFamily: fonts.bold, color: colors.text },
+              }}
+            />
+            <Stack.Screen
               name="goal/[id]"
               options={{
                 presentation: "modal",

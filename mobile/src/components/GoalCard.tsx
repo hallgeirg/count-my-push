@@ -23,7 +23,7 @@ export function GoalCard({
   onUndo: (id: string) => void;
   onEffort: (e: Effort) => void;
 }) {
-  const { goal, target, done, scheduled } = progress;
+  const { goal, target, done, scheduled, fromChallenge } = progress;
   const reached = scheduled && done >= target;
   const unit = UNIT_RULES[goal.unit];
   const share = scheduled && target > 0 ? Math.min(1, done / target) : 0;
@@ -33,6 +33,7 @@ export function GoalCard({
       <View style={s.header}>
         <View style={{ flex: 1, gap: 2 }}>
           {!scheduled ? <Eyebrow>Ikke planlagt i dag</Eyebrow> : null}
+          {fromChallenge ? <Eyebrow>30-dagers streak</Eyebrow> : null}
           <Text style={ui.title}>{goal.name}</Text>
         </View>
         <Pressable

@@ -22,6 +22,8 @@ export type Goal = {
   /** Target per scheduled day, from programme week `targetWeek` onwards. */
   target: number;
   targetWeek: number;
+  /** First day the weekly review counts: the day the goal was added or its target, days or unit changed. */
+  since?: DayKey;
   /** Weekdays the goal applies, Monday = 0 … Sunday = 6. */
   days: number[];
   quickAdd: number[];
@@ -36,6 +38,8 @@ export type LogEntry = {
   id: string;
   goalId: string;
   count: number;
+  /** The local day it counts for, fixed when logged so travelling across time zones can't move it. */
+  day: DayKey;
   /** ISO timestamp. */
   at: string;
 };
@@ -66,6 +70,26 @@ export type LevelOverride = {
   at: string;
 };
 
+export type StreakChallengePresetId =
+  | "steady_builder"
+  | "progressive_ramp"
+  | "daily_habit";
+
+/** Personal 30-day progressive streak challenge stored locally on the phone. */
+export type StreakChallengeConfig = {
+  id: string;
+  preset: StreakChallengePresetId;
+  /** First calendar day (Day 1) of the 30-day challenge. */
+  startDay: DayKey;
+  durationDays: number;
+  startTarget: number;
+  endTarget: number;
+  /** Lighter 50% active-recovery target on days 7, 14, 21, 28 (min 5). */
+  includeRecoveryDays: boolean;
+  /** When true, today's progressive challenge target drives the daily pushup target. */
+  syncDailyTarget: boolean;
+};
+
 export type AppData = {
   version: 2;
   /** The first-run setup has been completed (or skipped). */
@@ -80,4 +104,11 @@ export type AppData = {
   schedule: (WorkoutKind | null)[];
   sessions: SessionLog[];
   levelOverrides: Partial<Record<WorkoutKind, LevelOverride>>;
+  /**
+   * This week's workouts when the plan was changed mid-week: days that had already passed keep
+   * what was planned then. Ignored once `monday` is no longer this week.
+   */
+  planThisWeek?: { monday: DayKey; workouts: (WorkoutKind | null)[] } | null;
+  /** Optional active 30-day streak challenge. */
+  streakChallenge?: StreakChallengeConfig | null;
 };

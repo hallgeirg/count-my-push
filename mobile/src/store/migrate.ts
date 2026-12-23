@@ -31,6 +31,8 @@ export function emptyData(today: DayKey = dayKey(new Date())): AppData {
     schedule: [...DEFAULT_SCHEDULE],
     sessions: [],
     levelOverrides: {},
+    planThisWeek: null,
+    streakChallenge: null,
   };
 }
 
@@ -44,13 +46,17 @@ type V1 = {
   sessions?: AppData["sessions"];
   levelOverrides?: AppData["levelOverrides"];
   dailyTargetOverride?: { week: number; target: number } | null;
+  streakChallenge?: AppData["streakChallenge"];
 };
 
 /** Reads whatever was stored, upgrading the pushup-only format without losing anything. */
 export function migrate(raw: unknown, today: DayKey = dayKey(new Date())): AppData {
   const base = emptyData(today);
   if (!raw || typeof raw !== "object") return base;
-  if ((raw as { version?: number }).version === 2) return { ...base, ...(raw as Partial<AppData>) };
+  if ((raw as { version?: number }).version === 2) {
+    const v2 = raw as Partial<AppData>;
+    return { ...base, ...v2, entries: (v2.entries ?? []).map((e) => ({ ...e, day: e.day ?? dayKey(new Date(e.at)) })) };
+  }
 
   const v1 = raw as V1;
   const override = v1.dailyTargetOverride;
@@ -65,9 +71,10 @@ export function migrate(raw: unknown, today: DayKey = dayKey(new Date())): AppDa
     onboarded: true,
     startDay: v1.startDay ?? today,
     goals: [pushups],
-    entries: (v1.pushEntries ?? []).map((e) => ({ ...e, goalId: PUSHUP_GOAL_ID })),
+    entries: (v1.pushEntries ?? []).map((e) => ({ ...e, goalId: PUSHUP_GOAL_ID, day: dayKey(new Date(e.at)) })),
     dailyEffort: v1.dailyEffort && Object.keys(v1.dailyEffort).length ? { [PUSHUP_GOAL_ID]: v1.dailyEffort } : {},
     sessions: v1.sessions ?? [],
     levelOverrides: v1.levelOverrides ?? {},
+    streakChallenge: v1.streakChallenge ?? null,
   };
 }

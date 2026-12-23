@@ -3,8 +3,8 @@ import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { describeDays } from "../../components/pickers";
 import { Button, Card, Eyebrow, PageTitle, Screen, styles as ui } from "../../components/ui";
 import { EFFORT_LABEL, LADDERS, SHORT_NAME, UNIT_RULES } from "../../program/catalog";
-import { WEEKDAY_SHORT, daysOfProgramWeek, fromDayKey } from "../../program/dates";
-import { currentPrescription, describePrescription, formatAmount, todayPlan } from "../../program/progression";
+import { WEEKDAY_SHORT, daysOfProgramWeek, fromDayKey, mondayOf } from "../../program/dates";
+import { currentPrescription, describePrescription, formatAmount, todayPlan, weekPlan } from "../../program/progression";
 import type { WorkoutKind } from "../../program/types";
 import { useAppData } from "../../store/AppDataProvider";
 import { colors, fonts, radius } from "../../theme";
@@ -14,6 +14,7 @@ export default function ProgramScreen() {
   if (!data) return null;
   const today = todayPlan(data);
   const days = daysOfProgramWeek(data.startDay, today.week);
+  const plan = weekPlan(data, mondayOf(today.day));
   const history = data.sessions.slice().sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 12);
 
   return (
@@ -24,7 +25,7 @@ export default function ProgramScreen() {
         <Eyebrow>Denne uka</Eyebrow>
         <View style={s.week}>
           {days.map((day, i) => {
-            const workout = data.schedule[i] ?? null;
+            const workout = plan[i] ?? null;
             const done = workout
               ? data.sessions.some((x) => x.day === day && x.prescription.kind === workout)
               : false;
@@ -48,7 +49,7 @@ export default function ProgramScreen() {
       <Card>
         <Eyebrow>Daglige mål denne uka</Eyebrow>
         {today.goals.length === 0 ? <Text style={ui.body}>Ingen daglige mål.</Text> : null}
-        {today.goals.map(({ goal, target }) => (
+        {today.goals.map(({ goal, target, fromChallenge }) => (
           <Pressable
             key={goal.id}
             accessibilityRole="button"
@@ -59,8 +60,9 @@ export default function ProgramScreen() {
             <View style={{ flex: 1 }}>
               <Text style={s.historyName}>{goal.name}</Text>
               <Text style={s.historyMeta}>
-                {describeDays(goal.days)}
-                {goal.adaptive ? " · justeres hver uke" : ""}
+                {fromChallenge
+                  ? "30-dagers streak styrer dagens mål"
+                  : `${describeDays(goal.days)}${goal.adaptive ? " · justeres hver uke" : ""}`}
               </Text>
             </View>
             <Text style={s.goalTarget}>{formatAmount(target, goal.unit)}</Text>

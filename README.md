@@ -2,7 +2,7 @@
 
 Minimal single-user pushup tracker. An iPhone app with a built-in training programme lives in [`mobile/`](mobile/README.md).
 
-The web app: React + Vite on Vercel, Postgres on [Neon](https://neon.tech). Log sets with one tap, track daily / weekly / monthly goals, and tune quick-add amounts in settings.
+The web app: React + Vite on Vercel, Postgres on [Neon](https://neon.tech). Log sets with one tap (or optional on-device browser webcam pose counting), track daily / weekly / monthly goals, run 30-day progressive streak challenges with shareable PNG milestone cards, and tune quick-add amounts in settings.
 
 ## Prerequisites
 
@@ -30,7 +30,7 @@ The web app: React + Vite on Vercel, Postgres on [Neon](https://neon.tech). Log 
 
 | Method | Path | Purpose |
 |--------|------|---------|
-| `GET` | `/api/state?tz=…` | Goals, quick-add amounts, totals (browser `Intl` time zone), recent entries |
+| `GET` | `/api/state?tz=…` | Goals, quick-add amounts, totals (browser `Intl` time zone), 35-day `dailyHistory`, recent entries |
 | `POST` | `/api/entries` | Body: `{ "count": number }` |
 | `DELETE` | `/api/entries?id=…` | Remove one log row |
 | `PATCH` | `/api/goals` | Body: `{ "dailyGoal"?, "weeklyGoal"?, "monthlyGoal"? }` (at least one field) |

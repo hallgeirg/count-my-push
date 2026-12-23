@@ -20,7 +20,7 @@ function data(partial: Partial<AppData> = {}): AppData {
 }
 
 function entryOn(day: string, count: number, goalId = "pushups") {
-  return { id: `${day}-${goalId}`, goalId, count, at: fromDayKey(day).toISOString() };
+  return { id: `${day}-${goalId}`, goalId, count, day, at: fromDayKey(day).toISOString() };
 }
 
 const pushupTarget = (d: AppData, week: number) => goalTargetForWeek(d, d.goals[0]!, week);
@@ -176,10 +176,10 @@ describe("daily goal target", () => {
 });
 
 describe("goalTotals", () => {
-  it("counts push-session reps as pushups, both sides for per-side variants", () => {
+  it("counts push-session reps as pushups, per-side sets once as on the server", () => {
     const archer = { ...pushSession(MONDAY), id: "a", prescription: { kind: "push" as const, levelIndex: 5, sets: 3, reps: 5 } };
     const d = data({ entries: [entryOn(MONDAY, 10), entryOn(MONDAY, 60, "plank")], sessions: [pushSession(MONDAY), archer] });
-    expect(goalTotals(d, "pushups").get(MONDAY)).toBe(10 + 15 + 30);
+    expect(goalTotals(d, "pushups").get(MONDAY)).toBe(10 + 15 + 15);
     expect(goalTotals(d, "plank").get(MONDAY)).toBe(60);
   });
 });
@@ -231,9 +231,25 @@ describe("migrate", () => {
     expect(d.goals).toEqual([
       expect.objectContaining({ id: "pushups", target: 30, targetWeek: 2, quickAdd: [3, 6, 9], days: [1, 2, 3, 4, 5, 6] }),
     ]);
-    expect(d.entries).toEqual([{ ...v1.pushEntries[0], goalId: "pushups" }]);
+    expect(d.entries).toEqual([{ ...v1.pushEntries[0], goalId: "pushups", day: MONDAY }]);
     expect(d.dailyEffort).toEqual({ pushups: { [MONDAY]: "easy" } });
     expect(d.sessions).toHaveLength(1);
+  });
+
+  it("keeps a running 30-day challenge from the version with the camera", () => {
+    const streakChallenge = {
+      id: "streak30-2026-11-16-daily_habit",
+      preset: "daily_habit",
+      startDay: MONDAY,
+      durationDays: 30,
+      startTarget: 20,
+      endTarget: 20,
+      includeRecoveryDays: false,
+      syncDailyTarget: true,
+    };
+    const d = migrate({ version: 1, startDay: MONDAY, pushEntries: [], streakChallenge }, MONDAY);
+    expect(d.streakChallenge).toEqual(streakChallenge);
+    expect(todayPlan(d, fromDayKey(MONDAY)).goals[0]).toMatchObject({ target: 20, scheduled: true });
   });
 
   it("starts a fresh install in setup", () => {

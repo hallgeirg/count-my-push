@@ -20,12 +20,12 @@ export function buildSyncPayload(
   const today = dayKey(now);
   const windowStart = addDays(today, -(SYNC_WINDOW_DAYS - 1));
   const pushEntries = data.entries.filter((e) => e.goalId === PUSHUP_GOAL_ID);
-  const oldestLocal = [...pushEntries.map((e) => dayKey(new Date(e.at))), ...data.sessions.map((x) => x.day)]
+  const oldestLocal = [...pushEntries.map((e) => e.day), ...data.sessions.map((x) => x.day)]
     .reduce<DayKey | undefined>((min, d) => (min === undefined || d < min ? d : min), undefined);
   const firstTracked = [trackedSince, oldestLocal].filter((d): d is DayKey => !!d).sort()[0] ?? windowStart;
   const since = firstTracked > windowStart ? (firstTracked > today ? today : firstTracked) : windowStart;
   const entries = pushEntries
-    .map((e) => ({ id: e.id, count: e.count, at: e.at, day: dayKey(new Date(e.at)) }))
+    .map((e) => ({ id: e.id, count: e.count, at: e.at, day: e.day }))
     .filter((e) => e.day >= since && Number.isInteger(e.count) && e.count >= 1 && e.count <= 500);
   const sessions = data.sessions
     .filter((s) => s.day >= since)
