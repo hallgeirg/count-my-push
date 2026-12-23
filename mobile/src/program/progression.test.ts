@@ -231,7 +231,7 @@ describe("migrate", () => {
       levelOverrides: {},
       dailyTargetOverride: { week: 2, target: 30 },
     };
-    const d = migrate(v1, MONDAY);
+    const d = migrate(v1, addDays(MONDAY, 14));
     expect(d.onboarded).toBe(true);
     expect(d.goals).toEqual([
       expect.objectContaining({ id: "pushups", target: 30, targetWeek: 2, quickAdd: [3, 6, 9], days: [1, 2, 3, 4, 5, 6] }),
@@ -239,6 +239,19 @@ describe("migrate", () => {
     expect(d.entries).toEqual([{ ...v1.pushEntries[0], goalId: "pushups", day: MONDAY }]);
     expect(d.dailyEffort).toEqual({ pushups: { [MONDAY]: "easy" } });
     expect(d.sessions).toHaveLength(1);
+  });
+
+  it("shows the same target after the upgrade as the first release did", () => {
+    const days = [1, 2, 3, 4, 5, 6];
+    const entry = (offset: number, count: number) => ({ id: `e${offset}`, count, at: fromDayKey(addDays(MONDAY, offset)).toISOString() });
+    // Push sessions did not count in the first release's review: four of six days keeps the target.
+    const four = { version: 1, startDay: MONDAY, pushEntries: [1, 2, 3, 4].map((d) => entry(d, 10)), sessions: [pushSession(addDays(MONDAY, 5))] };
+    const a = migrate(four, addDays(MONDAY, 7));
+    expect(goalTargetForWeek(a, a.goals[0]!, 1)).toBe(10);
+    // It never went above 150.
+    const top = { version: 1, startDay: MONDAY, pushEntries: days.map((d) => entry(d, 200)), dailyTargetOverride: { week: 0, target: 150 } };
+    const b = migrate(top, addDays(MONDAY, 7));
+    expect(goalTargetForWeek(b, b.goals[0]!, 1)).toBe(150);
   });
 
   it("keeps a running 30-day challenge from the version with the camera", () => {

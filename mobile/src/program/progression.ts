@@ -121,12 +121,17 @@ function reviewWeek(
   );
   const efforts: Effort[] = [];
   let hit = 0;
+  let scheduled = 0;
   for (const d of days) {
-    if ((totals.get(d) ?? 0) >= target) hit++;
+    const reached = (totals.get(d) ?? 0) >= target;
+    // The day the goal was added or changed is rarely a whole day, so it only counts when it went well.
+    if (!reached && d === goal.since) continue;
+    scheduled++;
+    if (reached) hit++;
     const effort = data.dailyEffort[goal.id]?.[d];
     if (effort) efforts.push(effort);
   }
-  return { scheduled: days.length, hit, efforts };
+  return { scheduled, hit, efforts };
 }
 
 /**
@@ -148,7 +153,7 @@ export type GoalProgress = {
   goal: Goal;
   target: number;
   done: number;
-  /** The goal applies on this day. */
+  /** The goal applies on this day, with the target it has now. */
   scheduled: boolean;
   /** An active 30-day streak challenge sets this day's target, every weekday. */
   fromChallenge: boolean;
@@ -165,7 +170,7 @@ export function goalsOnDay(data: AppData, day: DayKey): GoalProgress[] {
       goal,
       target: fromChallenge ? challengeTarget : goalTargetForWeek(data, goal, week),
       done: goalTotals(data, goal.id).get(day) ?? 0,
-      scheduled: fromChallenge || goal.days.includes(weekday),
+      scheduled: fromChallenge || (goal.days.includes(weekday) && day >= (goal.since ?? day)),
       fromChallenge,
     };
   });
@@ -201,10 +206,16 @@ export function todayPlan(data: AppData, now: Date = new Date()): TodayPlan {
   const workout = plan[weekday] ?? null;
   const workoutDone = workout != null && sessionsOnDay(data, day).some((s) => s.prescription.kind === workout);
   const weekDays = daysOfProgramWeek(data.startDay, week);
+  const before = data.planThisWeek?.monday === mondayOf(day) ? data.planThisWeek.before : undefined;
   const catchUp = (Object.keys(LADDERS) as WorkoutKind[]).filter((kind) => {
-    const planned = weekDays.filter(
+    const count = (p: readonly (WorkoutKind | null)[]) => p.filter((k) => k === kind).length;
+    const soFar = weekDays.filter(
       (d) => d >= data.startDay && d <= day && plan[weekdayIndex(d)] === kind,
     ).length;
+    // A workout moved to a later day is in the plan twice, but it is still one workout.
+    const planned = before
+      ? Math.min(soFar, Math.max(count(before), count(data.schedule)) - count(plan.slice(weekday + 1)))
+      : soFar;
     const done = data.sessions.filter((s) => s.prescription.kind === kind && weekDays.includes(s.day)).length;
     const todaysCard = workout === kind && !workoutDone ? 1 : 0;
     return planned - done - todaysCard > 0;

@@ -35,6 +35,18 @@ describe("a new goal", () => {
     expect(goalTargetForWeek(d, d.goals.find((g) => g.id === "situps")!, 1)).toBe(22);
   });
 
+  it("is not lowered because it was added late in the evening", () => {
+    const d = saveGoal(data(), situps, day(6));
+    expect(goalTargetForWeek(d, d.goals[1]!, 1)).toBe(20);
+    expect(goalTargetForWeek(log(d, "situps", 20, 6), d.goals[1]!, 1)).toBe(22);
+  });
+
+  it("has no target on the days before it was added", () => {
+    const d = saveGoal(data(), situps, day(4));
+    const on = (offset: number) => goalsOnDay(d, day(offset)).find((g) => g.goal.id === "situps")!.scheduled;
+    expect([on(3), on(4)]).toEqual([false, true]);
+  });
+
   it("starts from its target when added in a later week", () => {
     const d = saveGoal(data(), situps, day(16));
     expect(goalTargetForWeek(d, d.goals[1]!, 2)).toBe(20);
@@ -82,6 +94,38 @@ describe("a changed weekly plan", () => {
   });
 });
 
+describe("a workout moved to a later day", () => {
+  const push = (offset: number) => ({
+    id: `p${offset}`, day: day(offset), at: fromDayKey(day(offset)).toISOString(), prescription: startingPrescription("push"), sets: [5, 5, 5], effort: "good" as const,
+  });
+  const on = (d: AppData, offset: number) => {
+    const { workout, catchUp } = todayPlan(d, fromDayKey(day(offset)));
+    return { workout, catchUp };
+  };
+  const old = data({ schedule: ["push", null, null, null, null, null, null] });
+
+  it("is one workout, whichever day is tapped first", () => {
+    const mondayFirst = setSchedule(setSchedule(old, Array(7).fill(null), day(1)), [null, null, "push", null, null, null, null], day(1));
+    const wednesdayFirst = setSchedule(setSchedule(old, ["push", null, "push", null, null, null, null], day(1)), [null, null, "push", null, null, null, null], day(1));
+    for (const d of [mondayFirst, wednesdayFirst]) {
+      expect(on(d, 1)).toEqual({ workout: null, catchUp: [] });
+      expect(on(d, 2)).toEqual({ workout: "push", catchUp: [] });
+      expect(on(d, 3)).toEqual({ workout: null, catchUp: ["push"] });
+      expect(on({ ...d, sessions: [push(2)] }, 3)).toEqual({ workout: null, catchUp: [] });
+    }
+  });
+
+  it("is not forgotten when it was done before it was moved", () => {
+    const d = setSchedule({ ...old, sessions: [push(0)] }, [null, null, null, "push", null, null, null], day(1));
+    expect(on(d, 4)).toEqual({ workout: null, catchUp: [] });
+  });
+
+  it("counts an extra workout as one more", () => {
+    const d = setSchedule({ ...old, sessions: [push(0)] }, ["push", null, "push", null, null, null, null], day(1));
+    expect(on(d, 3)).toEqual({ workout: null, catchUp: ["push"] });
+  });
+});
+
 describe("setup and restart", () => {
   it("starts week 1 when setup is finished, with the targets shown there", () => {
     const opened = emptyData(MONDAY);
@@ -106,6 +150,15 @@ describe("the 30-day challenge", () => {
     const d = setStreakChallenge(data({ goals: [situps] }), cfg, MONDAY);
     expect(d.goals.map((g) => g.id)).toEqual(["situps", "pushups"]);
     expect(setStreakChallenge(d, null, MONDAY).goals).toHaveLength(2);
+  });
+});
+
+describe("setup during the 30-day challenge", () => {
+  it("keeps the pushup goal while the challenge runs, but not after its last day", () => {
+    const d = data({ streakChallenge: createStreakChallengeConfig("daily_habit", MONDAY) });
+    const setup = { goals: [situps], schedule: d.schedule, levelOverrides: {} };
+    expect(completeSetup(d, setup, day(29)).goals.map((g) => g.id)).toEqual(["situps", "pushups"]);
+    expect(completeSetup(d, setup, day(30)).goals.map((g) => g.id)).toEqual(["situps"]);
   });
 });
 

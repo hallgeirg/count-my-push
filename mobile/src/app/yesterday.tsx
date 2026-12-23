@@ -16,7 +16,7 @@ export default function YesterdayScreen() {
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.content} contentInsetAdjustmentBehavior="automatic">
       <Text style={ui.body}>
-        Glemte du å logge {date}? Det du legger inn her teller på gårsdagens mål og i ukas justering.
+        Glemte du å logge {date}? Det du legger inn her, teller for gårsdagen.
       </Text>
       <DayGoals day={day} goals={goalsOnDay(data, day)} />
       <Button label="Ferdig" onPress={() => router.back()} />

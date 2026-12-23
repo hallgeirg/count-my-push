@@ -27,6 +27,7 @@ export function DayGoals({
           <GoalCard
             key={p.goal.id}
             progress={p}
+            isToday={day === today}
             entries={entries}
             effort={data.dailyEffort[p.goal.id]?.[day] ?? null}
             onAdd={(n) => {

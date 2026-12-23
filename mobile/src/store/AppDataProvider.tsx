@@ -30,13 +30,13 @@ import {
   setStreakChallenge,
   type Setup,
 } from "./changes";
+import { trackFromToday } from "../social/secureSession";
 import { emptyData, migrate, newId } from "./migrate";
 
 /** Kept from the first release; `migrate` upgrades what is stored under it. */
 const STORAGE_KEY = "count-my-push:v1";
 /** What was stored before the last upgrade, or what could not be read. Never read by the app. */
 const BACKUP_KEY = "count-my-push:backup";
-
 
 type Actions = {
   /** Logs an amount for a goal, today unless a past `day` is given. */
@@ -59,6 +59,8 @@ type Actions = {
 type ContextValue = {
   data: AppData | null;
   error: string | null;
+  /** The log could not be read: `data` is an empty stand-in that is neither saved nor synced. */
+  unreadable: boolean;
   /** The local day now. Follows midnight, time zone changes and returning to the app. */
   today: DayKey;
 } & Actions;
@@ -69,6 +71,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<AppData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [today, setToday] = useState<DayKey>(() => dayKey(new Date()));
+  const [unreadable, setUnreadable] = useState(false);
   const loaded = useRef(false);
 
   useEffect(() => {
@@ -89,18 +92,19 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       const raw = await Storage.getItemAsync(STORAGE_KEY);
       let next: AppData;
       let failed = false;
+      let upgraded = false;
       try {
         const stored: unknown = raw ? JSON.parse(raw) : null;
         next = migrate(stored);
-        if (raw && (stored as { version?: number } | null)?.version !== next.version) {
-          await Storage.setItemAsync(BACKUP_KEY, raw);
-        }
+        upgraded = (stored as { version?: number } | null)?.version !== next.version;
       } catch {
-        // Keep the unreadable log before the first save replaces it.
-        if (raw) await Storage.setItemAsync(BACKUP_KEY, raw);
         next = emptyData();
         failed = true;
       }
+      // Keep the old log before the first save replaces it. If that fails, nothing is replaced.
+      if (raw && (upgraded || failed)) await Storage.setItemAsync(BACKUP_KEY, raw);
+      // «Sammen» must not take the empty log for a deleted one and clear the server's copy.
+      if (failed) await trackFromToday();
       if (cancelled) return;
       if (failed) setError("Kunne ikke lese lagrede data. En kopi ligger igjen på telefonen.");
       loaded.current = true;
@@ -109,6 +113,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     load().catch(() => {
       if (cancelled) return;
       // Storage itself failed: leave `loaded` false so nothing is written over the log.
+      setUnreadable(true);
       setError("Kunne ikke lese lagrede data. Lukk appen helt og åpne den igjen. Det du logger nå, blir ikke lagret.");
       setData(emptyData());
     });
@@ -184,7 +189,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     [update],
   );
 
-  const value = useMemo(() => ({ data, error, today, ...actions }), [data, error, today, actions]);
+  const value = useMemo(() => ({ data, error, unreadable, today, ...actions }), [data, error, unreadable, today, actions]);
   return <AppDataContext.Provider value={value}>{children}</AppDataContext.Provider>;
 }
 

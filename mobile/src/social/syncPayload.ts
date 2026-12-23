@@ -14,7 +14,9 @@ export const MAX_ENTRY = 3600;
  *
  * The server replaces its copy from `since`, so the window never starts before this phone began
  * tracking (`trackedSince`) or its oldest local record. A new phone with an empty log therefore
- * can't wipe history uploaded from another phone. Only preset exercises are shared; custom goals stay local.
+ * can't wipe history uploaded from another phone. Logging a forgotten day doesn't move the window
+ * either; on the day of install that entry stays on this phone. Only preset exercises are shared;
+ * custom goals stay local.
  */
 export function buildSyncPayload(
   data: Pick<AppData, "entries" | "sessions">,
@@ -24,7 +26,7 @@ export function buildSyncPayload(
   const today = dayKey(now);
   const windowStart = addDays(today, -(SYNC_WINDOW_DAYS - 1));
   const shared = data.entries.filter((e) => SHARED_EXERCISES.includes(e.goalId));
-  const oldestLocal = [...shared.map((e) => e.day), ...data.sessions.map((x) => x.day)]
+  const oldestLocal = [...shared.filter((e) => !e.late).map((e) => e.day), ...data.sessions.map((x) => x.day)]
     .reduce<DayKey | undefined>((min, d) => (min === undefined || d < min ? d : min), undefined);
   const firstTracked = [trackedSince, oldestLocal].filter((d): d is DayKey => !!d).sort()[0] ?? windowStart;
   const since = firstTracked > windowStart ? (firstTracked > today ? today : firstTracked) : windowStart;
