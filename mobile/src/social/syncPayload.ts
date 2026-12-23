@@ -44,5 +44,5 @@ export function buildSyncPayload(
       sets: s.sets,
       effort: s.effort,
     }));
-  return { today, since, entries, sessions };
+  return { today, since, exercises: [...SHARED_EXERCISES], entries, sessions };
 }

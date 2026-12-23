@@ -28,8 +28,9 @@ Access tokens are verified as WorkOS JWTs against the client's JWKS (`https://ap
 | PATCH | `/api/health/me` | `{ displayName }` (1–40 chars, trimmed) | `{ user: Me }` |
 | POST | `/api/health/sync` | `{ today, since, entries, sessions }` | `{ stats: Stats }` |
 
-`sync` is a snapshot replace: the server makes the user's entries and sessions with `day >= since` equal to what was sent (upsert by client id, delete the rest in that window). Entries before `since` are untouched. The app sends at most the last 120 days, and `since` never goes back before the day the app was installed on that phone or its oldest local record, so a new phone or a reinstall with an empty log cannot wipe history uploaded earlier. A reinstall also drops Keychain tokens left from the previous install.
+`sync` is a snapshot replace: the server makes the user's entries and sessions with `day >= since` equal to what was sent (upsert by client id, delete the rest in that window). Only entries of the exercises listed in `exercises` are deleted, so an older app on a second phone cannot remove exercises it does not know. Entries before `since` are untouched. The app sends at most the last 120 days, and `since` never goes back before the day the app was installed on that phone or its oldest local record, so a new phone or a reinstall with an empty log cannot wipe history uploaded earlier. A reinstall also drops Keychain tokens left from the previous install.
 
+- `exercises?: string[]`, the exercises this app version can log. Default `["pushups"]`, for apps from before exercises.
 - `entries: { id, exercise?, count (1–3600), at (ISO), day }[]` (max 5000). `exercise` is one of `pushups` (default, for apps from before exercises), `situps`, `squats`, `plank` (seconds) or `pullups`. Custom exercises stay on the phone.
 - `sessions: { id, day, at, kind: "push"|"squat"|"core", levelIndex, sets: number[], effort: "easy"|"good"|"empty" }[]` (max 2000)
 
@@ -82,4 +83,4 @@ Details the backend settled that the tables above leave open:
 
 ## Database
 
-Production migrations run by hand in the Neon SQL editor, in order: `db/002_health.sql`, then `db/003_health_exercises.sql` (exercises; run it before deploying the API that reads `exercise`). Both are idempotent.
+Production migrations run by hand in the Neon SQL editor, in order: `db/002_health.sql`, then `db/003_health_exercises.sql` (exercises; run it before deploying the API that reads `exercise`). Both are idempotent. Then deploy the API, and only after that release an app build that sends `exercise`: an API from before exercises stores every entry and challenge as pushups.

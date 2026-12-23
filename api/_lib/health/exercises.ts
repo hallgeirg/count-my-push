@@ -9,5 +9,5 @@ export type Exercise = (typeof EXERCISES)[number];
 /** Programme sessions count towards the matching daily exercise. */
 export const SESSION_EXERCISE = { push: "pushups", squat: "squats", core: "situps" } as const;
 
-/** Largest single entry: 500 reps, or an hour of plank. */
+/** Largest single entry of any exercise: an hour of plank, in seconds. */
 export const MAX_ENTRY = 3600;

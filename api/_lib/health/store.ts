@@ -119,9 +119,11 @@ function dedupe<T extends { id: string }>(items: T[]): T[] {
 export async function replaceSnapshot(
   userId: string,
   since: string,
+  exercises: readonly Exercise[],
   entries: SyncEntry[],
   sessions: SyncSession[],
 ): Promise<void> {
+  const exercisesJson = JSON.stringify(exercises);
   const entriesJson = JSON.stringify(dedupe(entries));
   const sessionsJson = JSON.stringify(
     dedupe(sessions).map((s) => ({
@@ -164,6 +166,7 @@ export async function replaceSnapshot(
     )
     DELETE FROM health_entries
     WHERE user_id = ${userId}::uuid AND day >= ${since}::date
+      AND exercise IN (SELECT jsonb_array_elements_text(${exercisesJson}::jsonb))
       AND client_id NOT IN (SELECT id FROM in_entries)
   `;
 }

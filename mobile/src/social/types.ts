@@ -31,6 +31,8 @@ export type SyncSession = {
 export type SyncPayload = {
   today: DayKey;
   since: DayKey;
+  /** What this app version can log; the server only replaces entries of these. */
+  exercises: string[];
   entries: SyncEntry[];
   sessions: SyncSession[];
 };

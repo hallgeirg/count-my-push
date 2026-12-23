@@ -31,7 +31,7 @@ export type Goal = {
   adaptive: boolean;
 };
 
-/** The built-in pushup goal; its log is what «Sammen» syncs. */
+/** The built-in pushup goal, which the camera, push sessions and the 30-day challenge count towards. */
 export const PUSHUP_GOAL_ID = "pushups";
 
 export type LogEntry = {

@@ -334,6 +334,7 @@ function Sent({ c }: { c: Challenge }) {
 
 function Active({ c }: { c: Challenge }) {
   const progress = challengeProgress(c);
+  const noun = exerciseNoun(c.exercise ?? "pushups");
   const suffix = c.type === "first_to_target" && c.target ? ` / ${c.target}` : "";
   return (
     <>
@@ -342,16 +343,28 @@ function Active({ c }: { c: Challenge }) {
         Mot {c.opponent.displayName}
         {daysLeftLabel(c.daysLeft) ? ` · ${daysLeftLabel(c.daysLeft)}` : ""}
       </Text>
-      <Bar label="Du" value={`${c.me.total}${suffix}`} fraction={progress.me} highlight />
-      <Bar label={c.opponent.displayName} value={`${c.opponent.total}${suffix}`} fraction={progress.opponent} />
+      <Bar label="Du" noun={noun} value={`${c.me.total}${suffix}`} fraction={progress.me} highlight />
+      <Bar label={c.opponent.displayName} noun={noun} value={`${c.opponent.total}${suffix}`} fraction={progress.opponent} />
       <Text style={s.standing}>{standing(c)}</Text>
     </>
   );
 }
 
-function Bar({ label, value, fraction, highlight }: { label: string; value: string; fraction: number; highlight?: boolean }) {
+function Bar({
+  label,
+  noun,
+  value,
+  fraction,
+  highlight,
+}: {
+  label: string;
+  noun: string;
+  value: string;
+  fraction: number;
+  highlight?: boolean;
+}) {
   return (
-    <View style={{ gap: 4 }} accessible accessibilityLabel={`${label}: ${value} pushups`}>
+    <View style={{ gap: 4 }} accessible accessibilityLabel={`${label}: ${value} ${noun}`}>
       <View style={s.barLabels}>
         <Text style={s.barLabel} numberOfLines={1}>
           {label}

@@ -40,7 +40,7 @@ The web app: React + Vite on Vercel, Postgres on [Neon](https://neon.tech). Log 
 
 Multi-user sync, streaks, a weekly leaderboard and challenges for the iPhone app, under `/api/health/`. The contract is in [`docs/health-api.md`](docs/health-api.md).
 
-- **Database:** run [`db/002_health.sql`](db/002_health.sql) after `001_init.sql`. It only adds `health_*` tables and a view, and can be re-run.
+- **Database:** run [`db/002_health.sql`](db/002_health.sql) after `001_init.sql`. It only adds `health_*` tables and a view, and can be re-run. Then run [`db/003_health_exercises.sql`](db/003_health_exercises.sql) before deploying the API that reads `exercise`.
 - **Environment:**
 
   | Variable | Purpose |

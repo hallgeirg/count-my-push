@@ -181,6 +181,30 @@ describe("exercises", () => {
     expect(res.body.stats).toMatchObject({ weekTotal: 10 });
   });
 
+  it("keeps the other exercises when an older app syncs from a second phone", async () => {
+    const token = "dev:two-phones";
+    const send = (body: object) =>
+      call(sync, { method: "POST", token, body: { today, since: "2026-11-01", sessions: [], ...body } });
+    const ids = async () =>
+      (
+        await testDb.db.query<{ client_id: string }>(
+          "SELECT client_id FROM health_entries e JOIN health_users u ON u.id = e.user_id WHERE u.workos_user_id = $1 ORDER BY client_id",
+          [token],
+        )
+      ).rows.map((r) => r.client_id);
+    const plank = { ...entry("plank", today, 60), exercise: "plank" };
+    const exercises = ["pushups", "situps", "squats", "plank", "pullups"];
+
+    await send({ exercises, entries: [entry("new", today, 10), plank] });
+    await send({ entries: [entry("old", today, 5)] });
+    expect(await ids()).toEqual(["old", "plank"]);
+
+    // An app that knows plank still removes what was undone there.
+    await send({ exercises, entries: [entry("old", today, 5)] });
+    expect(await ids()).toEqual(["old"]);
+    expect((await send({ exercises: ["burpees"], entries: [] })).status).toBe(400);
+  });
+
   it("rejects unknown exercises and entries over an hour", async () => {
     expect((await post([{ ...entry("x", today, 10), exercise: "burpees" }])).status).toBe(400);
     expect((await post([{ ...entry("x", today, 3601), exercise: "plank" }])).status).toBe(400);

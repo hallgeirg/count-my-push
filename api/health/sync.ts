@@ -12,6 +12,8 @@ const isoTime = z.string().datetime({ offset: true });
 const schema = z.object({
   today: dayKey,
   since: dayKey,
+  // What the app can log. Apps from before exercises existed know only pushups and send nothing.
+  exercises: z.array(z.enum(EXERCISES)).max(EXERCISES.length).default(["pushups"]),
   entries: z
     .array(
       z.object({
@@ -43,7 +45,7 @@ export default route({
   POST: async (req, res) => {
     const user = await requireUser(req);
     const body = parseBody(req, schema);
-    await replaceSnapshot(user.id, body.since, body.entries, body.sessions);
+    await replaceSnapshot(user.id, body.since, body.exercises, body.entries, body.sessions);
     sendJson(res, 200, { stats: computeStats(await dayTotals(user.id), body.today) });
   },
 });

@@ -95,6 +95,7 @@ export default function NewChallengeScreen() {
               label={p.name}
               selected={exercise === p.id}
               onPress={() => {
+                if (p.id === exercise) return;
                 setExercise(p.id);
                 setTarget(p.unit === "seconds" ? 1800 : 500);
               }}
