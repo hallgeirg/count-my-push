@@ -9,6 +9,7 @@ import { Card, EffortPicker, Eyebrow, styles as ui } from "./ui";
 /** One daily goal: progress, quick-add buttons, the day's log with undo, and how it felt. */
 export function GoalCard({
   progress,
+  isToday,
   entries,
   effort,
   onAdd,
@@ -16,6 +17,7 @@ export function GoalCard({
   onEffort,
 }: {
   progress: GoalProgress;
+  isToday: boolean;
   /** This goal's entries for the day, newest first. */
   entries: LogEntry[];
   effort: Effort | null;
@@ -32,7 +34,7 @@ export function GoalCard({
     <Card style={reached ? { borderColor: colors.good } : undefined}>
       <View style={s.header}>
         <View style={{ flex: 1, gap: 2 }}>
-          {!scheduled ? <Eyebrow>Ikke planlagt i dag</Eyebrow> : null}
+          {!scheduled ? <Eyebrow>{isToday ? "Ikke planlagt i dag" : "Uten dagsmål denne dagen"}</Eyebrow> : null}
           {fromChallenge ? <Eyebrow>30-dagers streak</Eyebrow> : null}
           <Text style={ui.title}>{goal.name}</Text>
         </View>
@@ -47,7 +49,7 @@ export function GoalCard({
         </Pressable>
       </View>
 
-      <View accessible accessibilityLabel={scheduled ? `${done} av ${target} ${unit.label}` : `${done} ${unit.label} i dag`}>
+      <View accessible accessibilityLabel={scheduled ? `${done} av ${target} ${unit.label}` : `${done} ${unit.label}${isToday ? " i dag" : ""}`}>
         <Text style={s.count}>
           {formatAmount(done, goal.unit)}
           {scheduled ? <Text style={s.target}> / {formatAmount(target, goal.unit)}</Text> : null}

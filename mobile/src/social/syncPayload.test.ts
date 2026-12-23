@@ -69,6 +69,14 @@ describe("buildSyncPayload", () => {
     expect(p.entries.map((e) => e.id)).toEqual(["ok"]);
   });
 
+  it("does not reach back before this phone started when a forgotten day is logged", () => {
+    const late = { ...entry("late", "pushups", 10, at(2026, 11, 15)), late: true as const };
+    const p = buildSyncPayload({ entries: [late], sessions: [] }, NOW, "2026-11-16");
+    expect(p).toMatchObject({ since: "2026-11-16", entries: [] });
+    // Once tracked, the forgotten day is sent like any other.
+    expect(buildSyncPayload({ entries: [late], sessions: [] }, NOW, "2026-11-10").entries).toHaveLength(1);
+  });
+
   it("keeps the day an entry was logged on when the phone has moved to another time zone", () => {
     const moved = { ...entry("late", "pushups", 10, at(2026, 11, 15, 23)), day: "2026-11-14" };
     expect(buildSyncPayload({ entries: [moved], sessions: [] }, NOW).entries[0]!.day).toBe("2026-11-14");

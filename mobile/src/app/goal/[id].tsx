@@ -5,9 +5,9 @@ import { WeekdayPicker } from "../../components/pickers";
 import { Button, Card, Chip, Eyebrow, Stepper, styles as ui } from "../../components/ui";
 import { GOAL_PRESETS, UNIT_RULES, type GoalPreset } from "../../program/catalog";
 import { goalTargetForWeek } from "../../program/progression";
-import type { Goal, GoalUnit } from "../../program/types";
+import { PUSHUP_GOAL_ID, type Goal, type GoalUnit } from "../../program/types";
 import { useAppData } from "../../store/AppDataProvider";
-import { weekOf } from "../../store/changes";
+import { challengeRunning, weekOf } from "../../store/changes";
 import { goalFromPreset, newId } from "../../store/migrate";
 import { colors, fonts, radius } from "../../theme";
 
@@ -23,10 +23,20 @@ export default function GoalScreen() {
   const initial = existing
     ? { ...existing, target: goalTargetForWeek(data, existing, week) }
     : goalFromPreset(GOAL_PRESETS.find((p) => !data.goals.some((g) => g.id === p.id)) ?? CUSTOM, week);
-  return <GoalForm key={id} initial={initial} isNew={!existing} takenIds={data.goals.map((g) => g.id)} />;
+  return <GoalForm key={id} streakRunning={challengeRunning(data, today)} initial={initial} isNew={!existing} takenIds={data.goals.map((g) => g.id)} />;
 }
 
-function GoalForm({ initial, isNew, takenIds }: { initial: Goal; isNew: boolean; takenIds: string[] }) {
+function GoalForm({
+  initial,
+  isNew,
+  takenIds,
+  streakRunning,
+}: {
+  initial: Goal;
+  isNew: boolean;
+  takenIds: string[];
+  streakRunning: boolean;
+}) {
   const { saveGoal, removeGoal } = useAppData();
   const [goal, setGoal] = useState<Goal>(initial);
   const set = (patch: Partial<Goal>) => setGoal((g) => ({ ...g, ...patch }));
@@ -55,6 +65,10 @@ function GoalForm({ initial, isNew, takenIds }: { initial: Goal; isNew: boolean;
   }
 
   function confirmRemove() {
+    if (goal.id === PUSHUP_GOAL_ID && streakRunning) {
+      Alert.alert("30-dagers streak er i gang", "Den teller pushups. Avslutt streaken før du fjerner målet.");
+      return;
+    }
     Alert.alert(`Fjerne «${goal.name}»?`, "Målet forsvinner fra I dag. Det du har logget, blir liggende.", [
       { text: "Avbryt", style: "cancel" },
       {

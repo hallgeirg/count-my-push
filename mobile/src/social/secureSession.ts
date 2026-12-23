@@ -52,6 +52,11 @@ export async function clearSession(): Promise<void> {
   await Promise.all([ACCESS, REFRESH, ME].map((k) => SecureStore.deleteItemAsync(k)));
 }
 
+/** After losing the local log: treat today as the first tracked day, so sync leaves older server data alone. */
+export async function trackFromToday(): Promise<void> {
+  await Storage.setItemAsync(INSTALL_MARKER, dayKey(new Date()));
+}
+
 /** The day this install started tracking; sync never replaces server data from before it. */
 export async function trackedSince(): Promise<string> {
   await forgetPreviousInstall();

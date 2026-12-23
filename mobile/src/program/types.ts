@@ -42,6 +42,8 @@ export type LogEntry = {
   day: DayKey;
   /** ISO timestamp. */
   at: string;
+  /** Logged afterwards for an earlier day. */
+  late?: true;
 };
 
 /** What the app asked for in one workout. */
@@ -108,7 +110,12 @@ export type AppData = {
    * This week's workouts when the plan was changed mid-week: days that had already passed keep
    * what was planned then. Ignored once `monday` is no longer this week.
    */
-  planThisWeek?: { monday: DayKey; workouts: (WorkoutKind | null)[] } | null;
+  planThisWeek?: {
+    monday: DayKey;
+    workouts: (WorkoutKind | null)[];
+    /** The week's plan before its first change; tells a moved workout from an extra one. */
+    before?: (WorkoutKind | null)[];
+  } | null;
   /** Optional active 30-day streak challenge. */
   streakChallenge?: StreakChallengeConfig | null;
 };

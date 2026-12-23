@@ -74,7 +74,8 @@ export function errorMessage(e: unknown, fallback: string): string {
 }
 
 export function SocialProvider({ children }: { children: ReactNode }) {
-  const { data } = useAppData();
+  const { data: log, unreadable } = useAppData();
+  const data = unreadable ? null : log;
   const [status, setStatus] = useState<SocialStatus>(HEALTH_API_URL ? "loading" : "unconfigured");
   const [me, setMe] = useState<Me | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
