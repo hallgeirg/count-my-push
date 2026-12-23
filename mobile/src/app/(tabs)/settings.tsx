@@ -19,7 +19,7 @@ export default function SettingsScreen() {
 
   const monday = mondayOf(today.day);
   const monthPrefix = today.day.slice(0, 7);
-  const sums = today.goals.map(({ goal, target }) => {
+  const sums = today.goals.map(({ goal, target, fromChallenge }) => {
     let week = 0;
     let month = 0;
     let all = 0;
@@ -28,7 +28,7 @@ export default function SettingsScreen() {
       if (day >= monday && day <= today.day) week += n;
       if (day.startsWith(monthPrefix)) month += n;
     }
-    return { goal, target, week, month, all };
+    return { goal, target, when: fromChallenge ? "30-dagers streak" : describeDays(goal.days), week, month, all };
   });
 
   function confirmRestart() {
@@ -57,18 +57,18 @@ export default function SettingsScreen() {
       <Card>
         <Eyebrow>Daglige mål</Eyebrow>
         {sums.length === 0 ? <Text style={ui.body}>Ingen daglige mål ennå.</Text> : null}
-        {sums.map(({ goal, target, week, month, all }) => (
+        {sums.map(({ goal, target, when, week, month, all }) => (
           <Pressable
             key={goal.id}
             accessibilityRole="button"
-            accessibilityLabel={`${goal.name}, mål ${formatAmount(target, goal.unit)}, ${describeDays(goal.days)}. Denne uka ${week}, denne måneden ${month}, totalt ${all}. Endre`}
+            accessibilityLabel={`${goal.name}, mål ${formatAmount(target, goal.unit)}, ${when}. Denne uka ${week}, denne måneden ${month}, totalt ${all}. Endre`}
             onPress={() => router.push(`/goal/${goal.id}`)}
             style={({ pressed }) => [s.goal, pressed && { backgroundColor: colors.surfaceSubtle }]}
           >
             <View style={s.row}>
               <Text style={[s.rowLabel, { flex: 1 }]}>{goal.name}</Text>
               <Text style={s.note}>
-                {formatAmount(target, goal.unit)} · {describeDays(goal.days)} ›
+                {formatAmount(target, goal.unit)} · {when} ›
               </Text>
             </View>
             <View style={s.stats}>

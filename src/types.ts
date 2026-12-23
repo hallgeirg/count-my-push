@@ -11,6 +11,13 @@ export type AppState = {
     weekly: number;
     monthly: number;
   };
+  /** Earliest local YYYY-MM-DD covered by `dailyHistory` (inclusive). */
+  historyStartDay?: string;
+  /** Optional aggregated daily totals for 30-day streak tracking. */
+  dailyHistory?: Array<{
+    day: string;
+    total: number;
+  }>;
   recentEntries: Array<{
     id: number;
     count: number;

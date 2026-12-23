@@ -6,19 +6,20 @@ import { Button, Card, Chip, Eyebrow, Stepper, styles as ui } from "../../compon
 import { GOAL_PRESETS, UNIT_RULES, type GoalPreset } from "../../program/catalog";
 import { goalTargetForWeek } from "../../program/progression";
 import type { Goal, GoalUnit } from "../../program/types";
-import { currentWeek, newId, useAppData } from "../../store/AppDataProvider";
-import { goalFromPreset } from "../../store/migrate";
+import { useAppData } from "../../store/AppDataProvider";
+import { weekOf } from "../../store/changes";
+import { goalFromPreset, newId } from "../../store/migrate";
 import { colors, fonts, radius } from "../../theme";
 
 const CUSTOM: GoalPreset = { id: "", name: "", unit: "reps", target: 20, quickAdd: [5, 10, 20] };
 
 export default function GoalScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data } = useAppData();
+  const { data, today } = useAppData();
   if (!data) return null;
   const existing = data.goals.find((g) => g.id === id);
   if (id !== "new" && !existing) return null;
-  const week = currentWeek(data);
+  const week = weekOf(data, today);
   const initial = existing
     ? { ...existing, target: goalTargetForWeek(data, existing, week) }
     : goalFromPreset(GOAL_PRESETS.find((p) => !data.goals.some((g) => g.id === p.id)) ?? CUSTOM, week);
@@ -26,12 +27,14 @@ export default function GoalScreen() {
 }
 
 function GoalForm({ initial, isNew, takenIds }: { initial: Goal; isNew: boolean; takenIds: string[] }) {
-  const { data, saveGoal, removeGoal } = useAppData();
+  const { saveGoal, removeGoal } = useAppData();
   const [goal, setGoal] = useState<Goal>(initial);
   const set = (patch: Partial<Goal>) => setGoal((g) => ({ ...g, ...patch }));
   const rules = UNIT_RULES[goal.unit];
   const step = goal.unit === "seconds" ? 5 : 1;
   const name = goal.name.trim();
+  /** Built-in exercises keep their name and unit: the camera, the push session and «Sammen» count on them. */
+  const builtIn = GOAL_PRESETS.some((p) => p.id === goal.id);
   const presets = GOAL_PRESETS.filter((p) => !takenIds.includes(p.id));
 
   function pickPreset(p: GoalPreset) {
@@ -45,9 +48,9 @@ function GoalForm({ initial, isNew, takenIds }: { initial: Goal; isNew: boolean;
   }
 
   function save() {
-    if (!data || !name || goal.days.length === 0) return;
+    if (!name || goal.days.length === 0) return;
     const id = goal.id || newId();
-    saveGoal({ ...goal, id, name, targetWeek: currentWeek(data) });
+    saveGoal({ ...goal, id, name });
     router.back();
   }
 
@@ -91,23 +94,29 @@ function GoalForm({ initial, isNew, takenIds }: { initial: Goal; isNew: boolean;
         </Card>
       ) : null}
 
-      <Card>
-        <Eyebrow>Navn</Eyebrow>
-        <TextInput
-          value={goal.name}
-          onChangeText={(t) => set({ name: t })}
-          placeholder="For eksempel utfall eller dips"
-          placeholderTextColor={colors.muted}
-          maxLength={30}
-          accessibilityLabel="Navn på målet"
-          style={s.input}
-        />
-        <Eyebrow>Måles i</Eyebrow>
-        <View style={s.wrap}>
-          <Chip label="Antall" selected={goal.unit === "reps"} onPress={() => setUnit("reps")} />
-          <Chip label="Sekunder" selected={goal.unit === "seconds"} onPress={() => setUnit("seconds")} />
-        </View>
-      </Card>
+      {!builtIn ? (
+        <Card>
+          <Eyebrow>Navn</Eyebrow>
+          <TextInput
+            value={goal.name}
+            onChangeText={(t) => set({ name: t })}
+            placeholder="For eksempel utfall eller dips"
+            placeholderTextColor={colors.muted}
+            maxLength={30}
+            accessibilityLabel="Navn på målet"
+            style={s.input}
+          />
+          {isNew ? (
+            <>
+              <Eyebrow>Måles i</Eyebrow>
+              <View style={s.wrap}>
+                <Chip label="Antall" selected={goal.unit === "reps"} onPress={() => setUnit("reps")} />
+                <Chip label="Sekunder" selected={goal.unit === "seconds"} onPress={() => setUnit("seconds")} />
+              </View>
+            </>
+          ) : null}
+        </Card>
+      ) : null}
 
       <Card>
         <Eyebrow>Dagsmål</Eyebrow>

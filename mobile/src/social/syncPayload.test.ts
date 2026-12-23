@@ -1,11 +1,20 @@
 import { describe, expect, it } from "vitest";
-import type { SessionLog } from "../program/types";
+import { dayKey } from "../program/dates";
+import type { LogEntry, SessionLog } from "../program/types";
 import { buildSyncPayload } from "./syncPayload";
 
 // Local noon on Monday 2026-11-16.
 const NOW = new Date(2026, 10, 16, 12);
 
 const at = (y: number, m: number, d: number, h = 12) => new Date(y, m - 1, d, h).toISOString();
+
+const entry = (id: string, goalId: string, count: number, iso: string): LogEntry => ({
+  id,
+  goalId,
+  count,
+  at: iso,
+  day: dayKey(new Date(iso)),
+});
 
 function session(partial: Partial<SessionLog> = {}): SessionLog {
   return {
@@ -30,9 +39,9 @@ describe("buildSyncPayload", () => {
     const p = buildSyncPayload(
       {
         entries: [
-          { id: "old", goalId: "pushups", count: 10, at: at(2026, 7, 19) },
-          { id: "first", goalId: "pushups", count: 10, at: at(2026, 7, 20, 0) },
-          { id: "late", goalId: "pushups", count: 20, at: at(2026, 11, 15, 23) },
+          entry("old", "pushups", 10, at(2026, 7, 19)),
+          entry("first", "pushups", 10, at(2026, 7, 20, 0)),
+          entry("late", "pushups", 20, at(2026, 11, 15, 23)),
         ],
         sessions: [],
       },
@@ -48,11 +57,11 @@ describe("buildSyncPayload", () => {
     const p = buildSyncPayload(
       {
         entries: [
-          { id: "zero", goalId: "pushups", count: 0, at: at(2026, 11, 16) },
-          { id: "huge", goalId: "plank", count: 3601, at: at(2026, 11, 16) },
-          { id: "ok", goalId: "pushups", count: 500, at: at(2026, 11, 16) },
-          { id: "plank", goalId: "plank", count: 3600, at: at(2026, 11, 16) },
-          { id: "custom", goalId: "m4k2-abc123", count: 10, at: at(2026, 11, 16) },
+          entry("zero", "pushups", 0, at(2026, 11, 16)),
+          entry("huge", "plank", 3601, at(2026, 11, 16)),
+          entry("ok", "pushups", 500, at(2026, 11, 16)),
+          entry("plank", "plank", 3600, at(2026, 11, 16)),
+          entry("custom", "m4k2-abc123", 10, at(2026, 11, 16)),
         ],
         sessions: [],
       },
@@ -62,6 +71,11 @@ describe("buildSyncPayload", () => {
       ["ok", "pushups"],
       ["plank", "plank"],
     ]);
+  });
+
+  it("keeps the day an entry was logged on when the phone has moved to another time zone", () => {
+    const moved = { ...entry("late", "pushups", 10, at(2026, 11, 15, 23)), day: "2026-11-14" };
+    expect(buildSyncPayload({ entries: [moved], sessions: [] }, NOW).entries[0]!.day).toBe("2026-11-14");
   });
 
   it("flattens sessions to the API shape", () => {
@@ -90,7 +104,7 @@ describe("buildSyncPayload", () => {
 
   it("still includes older local records when the install marker is newer", () => {
     const p = buildSyncPayload(
-      { entries: [{ id: "a", goalId: "pushups", count: 5, at: new Date(2026, 10, 1, 9).toISOString() }], sessions: [] },
+      { entries: [entry("a", "pushups", 5, new Date(2026, 10, 1, 9).toISOString())], sessions: [] },
       NOW,
       "2026-11-10",
     );

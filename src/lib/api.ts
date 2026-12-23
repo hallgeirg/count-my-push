@@ -9,19 +9,28 @@ async function parseError(res: Response): Promise<string> {
   }
 }
 
-export async function fetchState(tz: string): Promise<AppState> {
-  const r = await fetch(`/api/state?tz=${encodeURIComponent(tz)}`);
+export async function fetchState(
+  tz: string,
+  historyFrom?: string,
+): Promise<AppState> {
+  const qs = new URLSearchParams({ tz });
+  if (historyFrom) qs.set("historyFrom", historyFrom);
+  const r = await fetch(`/api/state?${qs.toString()}`);
   if (!r.ok) throw new Error(await parseError(r));
   return (await r.json()) as AppState;
 }
 
-export async function postEntry(count: number): Promise<{
+export async function postEntry(
+  count: number,
+  idempotencyKey?: string,
+): Promise<{
   entry: { id: number; count: number; performedAt: string };
 }> {
+  const payload = idempotencyKey ? { count, idempotencyKey } : { count };
   const r = await fetch("/api/entries", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ count }),
+    body: JSON.stringify(payload),
   });
   if (!r.ok) throw new Error(await parseError(r));
   return (await r.json()) as {

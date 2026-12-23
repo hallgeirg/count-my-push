@@ -10,7 +10,8 @@
       "supportsTablet": false,
       "bundleIdentifier": "no.hallgeirg.countmypush",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSCameraUsageDescription": "Make More Health bruker kameraet lokalt på telefonen for å telle pushups automatisk. Ingen video lagres eller sendes ut."
       }
     },
     "android": {
@@ -40,7 +41,8 @@
         }
       ],
       "expo-web-browser",
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-sharing"
     ],
     "scheme": "countmypush",
     "backgroundColor": "#F7F9FC"
