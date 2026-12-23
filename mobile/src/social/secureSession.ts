@@ -52,7 +52,9 @@ export async function clearSession(): Promise<void> {
   await Promise.all([ACCESS, REFRESH, ME].map((k) => SecureStore.deleteItemAsync(k)));
 }
 
-/** After losing the local log: treat today as the first tracked day, so sync leaves older server data alone. */
+/**
+ * After losing the local log: treat today as the first tracked day, so sync leaves server data from earlier days alone. What was uploaded earlier today is replaced by the new log.
+ */
 export async function trackFromToday(): Promise<void> {
   await Storage.setItemAsync(INSTALL_MARKER, dayKey(new Date()));
 }
